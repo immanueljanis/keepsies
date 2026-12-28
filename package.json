@@ -1,0 +1,19 @@
+{
+  "name": "keepsies",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace @keepsies/web",
+    "build": "npm run build --workspace @keepsies/web",
+    "start": "npm run start --workspace @keepsies/web",
+    "contract": "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
+    "test": "node --test \"packages/core/*.test.ts\"",
+    "test:testnet": "node packages/core/scripts/testnet.ts",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspace @keepsies/web",
+    "check": "npm run contract && npm test && npm run typecheck && npm run lint && npm run build"
+  },
+  "engines": { "node": ">=24.2" }
+}
