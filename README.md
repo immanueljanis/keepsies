@@ -28,6 +28,8 @@ The shop gets the full price and carries no debt. It needs no account:
 | Its own Stellar wallet with USDC | The receive QR code of that wallet. The shop never opens Keepsies. | Scans it in Keepsies, types the amount and pays. |
 | No wallet | A QR code from the Keepsies shop page, which also makes the wallet. | Scans it with any phone camera. The amount is already in it. |
 
+A shop with a Keepsies wallet sees its balance and its purchases, and withdraws everything to its own Stellar wallet with one form.
+
 Keepsies cannot send a memo, so it refuses an address that asks for one, as many exchanges do.
 
 Keepsies also says when a sale would have been better. A loan costs interest, and the pool can sell what you locked if its price falls too far.
@@ -50,6 +52,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | Lock CETES and pay a shop 5 USDC | [ad629f7c…](https://stellar.expert/explorer/testnet/tx/ad629f7c9cce3049b065c8e66f191f4059e0397c26f0a7f07321b951f3694d75) |
 | Lock TESOURO and pay 2 USDC more | [fc2316b8…](https://stellar.expert/explorer/testnet/tx/fc2316b86c5dd156ab385207b9d6d0bae35c2a374611f21d490a17e54fb2e422) |
 | Pay 2 USDC to a plain wallet that never used Keepsies | [6332a4ec…](https://stellar.expert/explorer/testnet/tx/6332a4ecbb4e3dd45b81b8daef1abac2c540d4a9e0a2599edaa4a1bb086c4c9f) |
+| Shop withdraws its whole balance | [6124e95f…](https://stellar.expert/explorer/testnet/tx/6124e95f8f81d56b3a3074bf354dbe5ef72bf082e152fa8a1fac3ba156ad6519) |
 | Repay everything and take both bonds back | [1270a842…](https://stellar.expert/explorer/testnet/tx/1270a842cae170eed5ebadd8e80d8dc77ec5cf6154d7d2eb9630682919913beb) |
 
 ## Architecture
@@ -109,6 +112,7 @@ The history does not depend on the browser. The API reads it from the chain, so 
 
 - Everything runs on Stellar testnet. No real money moves.
 - CETES, TESOURO, USDC and their prices are test versions. A public test pool lends the dollars.
+- The Keepsies wallets are test keys in the browser. Google login will replace them.
 - The cash-out service is Stellar's test anchor. It follows the real steps but pays no cash.
 
 ## Run it locally
