@@ -1,0 +1,53 @@
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { readBill } from "@keepsies/core/bill.ts";
+import { signedInAs } from "@keepsies/core/history.ts";
+import type { Db } from "./db.ts";
+import { Refusal, STATUS } from "./errors.ts";
+import { readHistory, saveBill } from "./history.ts";
+import { sendTestTokens } from "./test-tokens.ts";
+
+const MAX_BODY = 4_096;
+const EVENT_ID = /^\d{19}-\d{10}$/;
+
+async function bodyOf(c: Context): Promise<Record<string, unknown>> {
+  const body: unknown = await c.req.json().catch(() => null);
+  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+}
+
+function refuse(c: Context, { code, message }: Refusal) {
+  return c.json({ error: { code, message } }, STATUS[code]);
+}
+
+export function createApp(db: Db, giveTokens = sendTestTokens) {
+  const app = new Hono();
+  app.use("/api/*", bodyLimit({ maxSize: MAX_BODY, onError: (c) => refuse(c, new Refusal("INVALID_INPUT", "This request is too large.")) }));
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  app.post("/api/bills", async (c) => {
+    const bill = readBill((await bodyOf(c)) as Parameters<typeof readBill>[0]);
+    if (!bill) throw new Refusal("INVALID_INPUT", "This bill is not complete.");
+    await saveBill(db, bill);
+    return c.body(null, 204);
+  });
+
+  app.get("/api/history", async (c) => {
+    const owner = signedInAs(c.req.header("Authorization"));
+    if (!owner) throw new Refusal("NOT_SIGNED_IN", "Sign in with your wallet again.");
+    const before = c.req.query("before") ?? null;
+    if (before !== null && !EVENT_ID.test(before)) throw new Refusal("INVALID_INPUT", "This page does not exist.");
+    c.header("Cache-Control", "no-store");
+    return c.json(await readHistory(db, owner, before));
+  });
+
+  app.post("/api/test-tokens", async (c) => c.json({ sent: await giveTokens(await bodyOf(c)) }));
+
+  app.notFound((c) => refuse(c, new Refusal("NOT_FOUND", "There is nothing here.")));
+  app.onError((error, c) => {
+    if (error instanceof Refusal) return refuse(c, error);
+    console.error("request failed", c.req.path, error.message);
+    return refuse(c, new Refusal("UNAVAILABLE", "This is not available right now. Try again."));
+  });
+  return app;
+}
