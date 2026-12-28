@@ -5,10 +5,10 @@ import type { Signer } from "@keepsies/core/chain.ts";
 import { TOKENS } from "@keepsies/core/config.ts";
 import { dollars, units } from "@keepsies/core/money.ts";
 import { safety, spendable, valueOf, type Wallet } from "@keepsies/core/position.ts";
+import { HistoryLine } from "@/components/history-line";
 import { Problem } from "@/components/problem";
 import { WalletGate } from "@/components/wallet-gate";
-import { transactionLink } from "@/lib/explorer";
-import { useKeepsakes } from "@/lib/keepsake";
+import { useHistory } from "@/lib/history";
 import { requestTestTokens, useAction, useWallet } from "@/lib/session";
 import { OpenLink } from "./open-link";
 
@@ -47,7 +47,7 @@ function Overview({ signer }: { signer: Signer }) {
         </button>
       )}
       <Problem text={failure} />
-      <Latest />
+      <Latest signer={signer} />
     </>
   );
 }
@@ -84,22 +84,20 @@ function Kept({ wallet }: { wallet: Wallet }) {
   );
 }
 
-function Latest() {
-  const keepsakes = useKeepsakes().slice(0, LATEST);
-  if (keepsakes.length === 0) return null;
+function Latest({ signer }: { signer: Signer }) {
+  const { items, error } = useHistory(signer);
+  if (items.length === 0) return <Problem text={error} />;
   return (
     <section>
       <h2>Latest Keepsies</h2>
       <ul>
-        {keepsakes.map(({ hash, title, amount, kept }) => (
-          <li key={hash}>
-            {title}: {dollars(BigInt(amount))}, kept {kept}.{" "}
-            <a href={transactionLink(hash)} target="_blank" rel="noreferrer">
-              See the transaction
-            </a>
-          </li>
+        {items.slice(0, LATEST).map((item) => (
+          <HistoryLine key={item.id} item={item} />
         ))}
       </ul>
+      <p>
+        <Link href="/keepsies">See all</Link>
+      </p>
     </section>
   );
 }
