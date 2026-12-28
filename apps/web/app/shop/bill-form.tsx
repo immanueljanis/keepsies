@@ -3,7 +3,7 @@
 import type { SubmitEvent } from "react";
 import { MAX_TEXT, newOrder } from "@keepsies/core/bill.ts";
 import { KeepsiesError } from "@keepsies/core/chain.ts";
-import { CENT, parseAmount, shortAddress } from "@keepsies/core/money.ts";
+import { parseDollars, shortAddress } from "@keepsies/core/money.ts";
 import { Problem } from "@/components/problem";
 import { useAction } from "@/lib/session";
 import { saveOpenBill, saveShop, type Shop } from "@/lib/shop";
@@ -14,8 +14,8 @@ export function BillForm({ shop }: { shop: Shop }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     run("bill", async () => {
-      const amount = parseAmount(String(form.get("amount") ?? ""));
-      if (amount === null || amount % CENT !== 0n) throw new KeepsiesError("Type an amount in dollars, such as 5 or 5.25.", null);
+      const amount = parseDollars(String(form.get("amount") ?? ""));
+      if (amount === null) throw new KeepsiesError("Type an amount in dollars, such as 5 or 5.25.", null);
       saveOpenBill({ payee: shop.address, amount, order: newOrder(), shop: shop.name, note: String(form.get("note") ?? "").trim() });
     });
   };
