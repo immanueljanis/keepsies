@@ -15,7 +15,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { BLEND_POOL, KEEPSIES, PASSPHRASE, RPC_URL, TOKENS } from "./config.ts";
-import type { Bill } from "./bill.ts";
+import { isAddress, type Bill } from "./bill.ts";
 import { REPAY_MARGIN, borrowRate, canLock, ceilDiv, missingToRepay, weightOf, type Kept, type Reserve, type Wallet } from "./position.ts";
 
 const RATE_SCALE = 1_000_000_000_000n;
@@ -147,10 +147,15 @@ async function needsMemo(owner: string): Promise<boolean> {
   return entry?.type === "data" && Buffer.from(entry.data.dataValue.value).toString() === "1";
 }
 
+async function refuseLostDollars(payee: string): Promise<void> {
+  if (payee === USDC_ISSUER) throw new KeepsiesError("This is the address of USDC itself. Dollars sent to it are lost. Use the address of a wallet.", null);
+  if (await needsMemo(payee)) throw new KeepsiesError(NEEDS_MEMO, null);
+}
+
 export async function checkPayee(payee: string): Promise<void> {
-  const [ready, memo] = await Promise.all([canReceiveDollars(payee), needsMemo(payee)]);
+  if (!isAddress(payee)) throw new KeepsiesError("This is not a Stellar address. It starts with G and has 56 characters.", null);
+  const [ready] = await Promise.all([canReceiveDollars(payee), refuseLostDollars(payee)]);
   if (!ready) throw new KeepsiesError("This address cannot receive USDC yet. Turn on USDC in that wallet first.", null);
-  if (memo) throw new KeepsiesError(NEEDS_MEMO, null);
 }
 
 interface Token {
@@ -234,7 +239,7 @@ export async function getWallet(owner: string): Promise<Wallet> {
 }
 
 export async function pay(signer: Signer, bill: Bill, contract: string, lock: bigint): Promise<string> {
-  if (bill.payee !== signer.address && (await needsMemo(bill.payee))) throw new KeepsiesError(NEEDS_MEMO, null);
+  if (bill.payee !== signer.address) await refuseLostDollars(bill.payee);
   const args = [address(signer.address), address(bill.payee), address(contract)];
   return invoke(signer, KEEPSIES, "pay", ...args, i128(lock), i128(bill.amount), order(bill.order));
 }

@@ -29,6 +29,9 @@ test("an address that needs a memo or has no USDC is refused before any money mo
   memo = "1";
   assert.match((await refusal(checkPayee(shop)))!, /needs a memo/);
   assert.match((await payTo(shop))!, /needs a memo/);
+  const issuer = TOKENS.USDC.asset.getIssuer()!;
+  assert.match((await refusal(checkPayee(issuer)))!, /are lost/);
+  assert.match((await payTo(issuer))!, /are lost/);
   assert.equal(getAccount.mock.callCount(), 1);
   assert.equal(await payTo(buyer), "reached the payment");
   assert.equal(signHash.mock.callCount(), 0);
