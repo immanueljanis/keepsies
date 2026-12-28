@@ -1,5 +1,7 @@
 import { UNIT } from "./config.ts";
 
+export const CENT = UNIT / 100n;
+
 const format = (value: number, digits: number) =>
   value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 

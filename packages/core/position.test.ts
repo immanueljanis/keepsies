@@ -67,7 +67,8 @@ test("the spendable amount fits one asset and one cent more does not", () => {
   for (const state of states) {
     const most = spendable(state);
     assert(most > 0n);
-    assert(keepOptions(state, most - 1n).some(({ enough }) => enough));
+    assert.equal(most % (UNIT / 100n), 0n);
+    assert(keepOptions(state, most).some(({ enough }) => enough));
     assert(!keepOptions(state, most + UNIT / 100n).some(({ enough }) => enough));
   }
   assert.equal(spendable(wallet({ debtValue: 40n * UNIT })), 0n);

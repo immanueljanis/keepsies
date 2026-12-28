@@ -1,4 +1,5 @@
 import { TOKENS, UNIT } from "./config.ts";
+import { CENT } from "./money.ts";
 
 export const REPAY_MARGIN = UNIT / 100n;
 const LOCK_MARGIN_BPS = 10_300n;
@@ -90,12 +91,13 @@ export function keepOptions(wallet: Wallet, amount: bigint): KeepOption[] {
 
 export function spendable(wallet: Wallet): bigint {
   const room = (value: bigint) => (value * wallet.limitBps) / LOCK_MARGIN_BPS;
-  return wallet.kept.filter((asset) => asset.canLock).reduce((most, asset) => {
+  const most = wallet.kept.filter((asset) => asset.canLock).reduce((most, asset) => {
     const free = valueOf(asset, available(asset));
     const [alone, whole] = [room(free), room(wallet.collateralValue + free) - wallet.debtValue];
     const amount = alone < whole ? alone : whole;
     return amount > most ? amount : most;
   }, 0n);
+  return most - (most % CENT);
 }
 
 export function missingToRepay(wallet: Pick<Wallet, "debt" | "dollars">): bigint {
