@@ -6,10 +6,12 @@ import QRCode from "qrcode";
 import { billLink, type NamedBill } from "@keepsies/core/bill.ts";
 import { dollars, shortAddress } from "@keepsies/core/money.ts";
 import { Problem } from "@/components/problem";
+import { saveBill } from "@/lib/history";
 import { useReceipt } from "@/lib/receipt";
 import { saveOpenBill } from "@/lib/shop";
 
 const QR_SIZE = 280;
+const RETRY_MS = 5_000;
 
 export function OpenBill({ bill }: { bill: NamedBill }) {
   const { receipt, error } = useReceipt(bill);
@@ -18,6 +20,19 @@ export function OpenBill({ bill }: { bill: NamedBill }) {
   useEffect(() => {
     QRCode.toDataURL(link, { width: QR_SIZE * 2, margin: 2 }).then(setCode, () => setCode(null));
   }, [link]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const save = () =>
+      saveBill(bill).catch(() => {
+        if (!stopped) timer = setTimeout(save, RETRY_MS);
+      });
+    save();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [bill]);
   return (
     <section>
       <h2>{dollars(bill.amount)}</h2>
