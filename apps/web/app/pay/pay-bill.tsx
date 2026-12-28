@@ -8,7 +8,6 @@ import { dollars, shortAddress, units } from "@keepsies/core/money.ts";
 import { keepOptions, spendable, type KeepOption, type Wallet } from "@keepsies/core/position.ts";
 import { Problem } from "@/components/problem";
 import { WalletGate } from "@/components/wallet-gate";
-import { addKeepsake } from "@/lib/keepsake";
 import { useReceipt } from "@/lib/receipt";
 import { useAction, useWallet } from "@/lib/session";
 import { Paid } from "./paid";
@@ -69,17 +68,11 @@ function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedB
     event.preventDefault();
     if (!option) return;
     run("pay", async () => {
-      const { asset, lock } = option;
-      const hash = await pay(signer, bill, asset.contract, lock).catch((reason) => {
+      const hash = await pay(signer, bill, option.asset.contract, option.lock).catch((reason) => {
         if (reason instanceof KeepsiesError && reason.code === 2002) return null;
         throw reason;
       });
-      if (!hash) return;
-      onPaid(hash);
-      addKeepsake({
-        title: bill.note || bill.shop, kept: asset.code, amount: bill.amount.toString(), locked: lock.toString(),
-        price: asset.price.toString(), decimals: asset.decimals, hash, at: Date.now(),
-      });
+      if (hash) onPaid(hash);
     });
   };
   return (
