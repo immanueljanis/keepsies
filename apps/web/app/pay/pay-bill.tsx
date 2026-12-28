@@ -20,7 +20,15 @@ export function PayBill({ bill }: { bill: NamedBill }) {
         To {bill.shop || "a shop"} ({shortAddress(bill.payee)})
       </p>
       <p>{bill.note}</p>
-      <WalletGate>{(signer) => <PayWith key={bill.order} signer={signer} bill={bill} />}</WalletGate>
+      <WalletGate>
+        {(signer) =>
+          signer.address === bill.payee ? (
+            <p role="alert">This is your own address. Scan the code of the shop.</p>
+          ) : (
+            <PayWith key={bill.order} signer={signer} bill={bill} />
+          )
+        }
+      </WalletGate>
     </>
   );
 }
