@@ -21,7 +21,14 @@ Stellar Hacks: Full Orbit
 
 The list of assets is not in the code. Keepsies reads it from the lending pool, so a new asset in the pool appears in the app by itself.
 
-The shop needs only a Stellar address that accepts USDC. It gets the full price and carries no debt.
+The shop gets the full price and carries no debt. It needs no account:
+
+| The shop has | What it shows | What the buyer does |
+| --- | --- | --- |
+| Its own Stellar wallet with USDC | The receive QR code of that wallet. The shop never opens Keepsies. | Scans it in Keepsies, types the amount and pays. |
+| No wallet | A QR code from the Keepsies shop page, which also makes the wallet. | Scans it with any phone camera. The amount is already in it. |
+
+Keepsies cannot send a memo, so it refuses an address that asks for one, as many exchanges do.
 
 Keepsies also says when a sale would have been better. A loan costs interest, and the pool can sell what you locked if its price falls too far.
 
@@ -32,6 +39,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | Keepsies contract (Soroban) | Locks the asset, borrows USDC and pays the shop in one call. It refuses a payment that takes the debt above 30% of what is locked, and it accepts each bill only once. It holds no funds and has no admin. |
 | [Blend v2](https://docs.blend.capital/) | The lending pool and its price oracle. Repayment goes directly to Blend, so the Keepsies contract cannot block it. |
 | USDC, CETES and TESOURO | Circle's test dollar and two Etherfuse sandbox bonds, all as Stellar assets. |
+| SEP-7 and SEP-29 | Reads the payment QR codes of Stellar wallets and respects addresses that need a memo. |
 | SEP-10 and SEP-24 | Wallet sign-in and withdrawal with a cash-out service. |
 
 ## Proof on testnet
@@ -41,6 +49,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | Contract `CABJVFPOLORV4GMIZMKTUR4BUXXNETIGN2B4FVV5FPX4PJJ5R3BT3TSE` | [deploy](https://stellar.expert/explorer/testnet/tx/85fbd4897c92d6734a0550f702b83ac707f59ab851853d038a3e14faac28a7a9) |
 | Lock CETES and pay a shop 5 USDC | [ad629f7c…](https://stellar.expert/explorer/testnet/tx/ad629f7c9cce3049b065c8e66f191f4059e0397c26f0a7f07321b951f3694d75) |
 | Lock TESOURO and pay 2 USDC more | [fc2316b8…](https://stellar.expert/explorer/testnet/tx/fc2316b86c5dd156ab385207b9d6d0bae35c2a374611f21d490a17e54fb2e422) |
+| Pay 2 USDC to a plain wallet that never used Keepsies | [6332a4ec…](https://stellar.expert/explorer/testnet/tx/6332a4ecbb4e3dd45b81b8daef1abac2c540d4a9e0a2599edaa4a1bb086c4c9f) |
 | Repay everything and take both bonds back | [1270a842…](https://stellar.expert/explorer/testnet/tx/1270a842cae170eed5ebadd8e80d8dc77ec5cf6154d7d2eb9630682919913beb) |
 
 ## Architecture
@@ -70,7 +79,7 @@ flowchart LR
   blend -. "repayment events" .-> api
 ```
 
-A payment, from scan to "Paid":
+A payment with a QR code from the shop page, from scan to "Paid":
 
 ```mermaid
 sequenceDiagram
