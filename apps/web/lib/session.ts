@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
-import { KeepsiesError, getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
+import { getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
 import type { Wallet } from "@keepsies/core/position.ts";
+import { callApi, postJson } from "./api.ts";
 import { store, useStored } from "./store.ts";
 
 export type Role = "buyer" | "shop";
@@ -32,14 +33,8 @@ export async function createTestWallet(role: Role): Promise<string> {
 export const forgetTestWallet = (role: Role) => store(testKey(role), null);
 
 export async function requestTestTokens(address: string, kind: "bonds" | "dollars"): Promise<{ asset: string; amount: string }[]> {
-  const response = await fetch("/api/test-tokens", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ address, kind }),
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body) throw new KeepsiesError(body?.error?.message ?? "Test tokens are not available right now.", null);
-  return body.sent;
+  const answer = await callApi<{ sent: { asset: string; amount: string }[] }>("/api/test-tokens", postJson({ address, kind }), "Test tokens are not available right now.");
+  return answer.sent;
 }
 
 interface WalletState {
