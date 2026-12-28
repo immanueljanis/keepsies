@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import { getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
-import type { Wallet } from "@keepsies/core/position.ts";
 import { callApi, postJson } from "./api.ts";
 import { store, useStored } from "./store.ts";
 
@@ -37,25 +36,24 @@ export async function requestTestTokens(address: string, kind: "bonds" | "dollar
   return answer.sent;
 }
 
-interface WalletState {
+interface Polled<T> {
   address: string;
-  wallet: Wallet | null;
+  value: T | null;
   error: string | null;
 }
 
-export function useWallet(address: string | undefined) {
-  const [state, setState] = useState<WalletState | null>(null);
+function usePolled<T>(address: string, read: (address: string) => Promise<T>) {
+  const [state, setState] = useState<Polled<T> | null>(null);
   const latest = useRef(0);
   const refresh = useCallback(async () => {
-    if (!address) return;
     const turn = ++latest.current;
-    const result = await getWallet(address).then(
-      (wallet) => ({ wallet, error: null }),
-      (error) => ({ wallet: null, error: messageOf(error) }),
+    const result = await read(address).then(
+      (value) => ({ value, error: null }),
+      (error) => ({ value: null, error: messageOf(error) }),
     );
     if (turn !== latest.current) return;
-    setState((before) => ({ address, wallet: result.wallet ?? (before?.address === address ? before.wallet : null), error: result.error }));
-  }, [address]);
+    setState((before) => ({ address, value: result.value ?? (before?.address === address ? before.value : null), error: result.error }));
+  }, [address, read]);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -70,7 +68,12 @@ export function useWallet(address: string | undefined) {
     };
   }, [refresh]);
   const current = state?.address === address ? state : null;
-  return { wallet: current?.wallet ?? null, error: current?.error ?? null, refresh };
+  return { value: current?.value ?? null, error: current?.error ?? null, refresh };
+}
+
+export function useWallet(address: string) {
+  const { value: wallet, error, refresh } = usePolled(address, getWallet);
+  return { wallet, error, refresh };
 }
 
 export function useAction() {
