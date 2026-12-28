@@ -1,0 +1,271 @@
+import {
+  Account,
+  Address,
+  Asset,
+  BASE_FEE,
+  Contract,
+  Memo,
+  Operation,
+  StrKey,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { BLEND_POOL, KEEPSIES, PASSPHRASE, RPC_URL, TOKENS } from "./config.ts";
+import type { Bill } from "./bill.ts";
+import { REPAY_MARGIN, borrowRate, canLock, ceilDiv, missingToRepay, weightOf, type Kept, type Reserve, type Wallet } from "./position.ts";
+
+const RATE_SCALE = 1_000_000_000_000n;
+const BLEND = { withdrawCollateral: 3, repay: 5 };
+const NO_ACCOUNT = 6;
+const NO_TRUSTLINE = 13;
+const VALID_SECONDS = 60;
+const FUNDING_TRIES = 10;
+const MAX_PRICE_AGE = 86_400;
+const EVERYTHING = 2n ** 86n;
+const USDC_ISSUER = TOKENS.USDC.asset.getIssuer()!;
+
+export const server = new rpc.Server(RPC_URL, { timeout: 10_000 });
+
+export interface Signer {
+  address: string;
+  signHash(hash: Uint8Array): Promise<Uint8Array>;
+}
+
+export class KeepsiesError extends Error {
+  code: number | null;
+  constructor(message: string, code: number | null) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export const messageOf = (error: unknown) => (error instanceof KeepsiesError ? error.message : "Could not reach the network. Try again.");
+
+const REASONS: Record<number, string> = {
+  2002: "This bill is already paid.",
+  2003: "This is more than your 30% limit.",
+  2004: "There is no fresh price right now. Try again later.",
+  2006: "You have none of this asset saved.",
+  2007: "This payee cannot receive money.",
+  1205: "This would make your saved assets too risky.",
+  1206: "The lending pool is paused.",
+  1207: "The lending pool has too few dollars left.",
+  1210: "There is no fresh price right now. Try again later.",
+  10: "Your balance is too low.",
+  13: "The receiver has not turned on dollars yet.",
+};
+
+function toError(detail: string): KeepsiesError {
+  const code = Number(detail.match(/Error\(Contract, #(\d+)\)/)?.[1] ?? NaN);
+  if (Number.isNaN(code)) return new KeepsiesError(`Stellar rejected this: ${detail.slice(0, 160)}`, null);
+  return new KeepsiesError(REASONS[code] ?? `Stellar rejected this (code ${code}).`, code);
+}
+
+const address = (value: string) => new Address(value).toScVal();
+const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
+const order = (hex: string) => xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
+
+async function read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
+  const source = new Account(USDC_ISSUER, "0");
+  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(new Contract(contract).call(method, ...args))
+    .setTimeout(VALID_SECONDS)
+    .build();
+  const result = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(result)) throw toError(result.error);
+  return scValToNative(result.result!.retval) as T;
+}
+
+const invoke = (signer: Signer, contract: string, method: string, ...args: xdr.ScVal[]) =>
+  submit(signer, [new Contract(contract).call(method, ...args)], { simulate: true });
+
+export const send = (signer: Signer, operations: xdr.Operation[], options: { memo?: Memo; account?: Account } = {}) =>
+  submit(signer, operations, { simulate: false, ...options });
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function outcome(hash: string): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND" | null> {
+  let last = null;
+  for (let left = VALID_SECONDS + 15; left > 0; left--) {
+    last = await server.getTransaction(hash).then(({ status }) => status, () => null);
+    if (last === "SUCCESS" || last === "FAILED") return last;
+    await pause(1000);
+  }
+  return last;
+}
+
+async function submit(signer: Signer, operations: xdr.Operation[], options: { simulate: boolean; memo?: Memo; account?: Account }) {
+  const builder = new TransactionBuilder(options.account ?? (await server.getAccount(signer.address)), {
+    fee: (Number(BASE_FEE) * 10).toString(),
+    networkPassphrase: PASSPHRASE,
+  }).setTimeout(VALID_SECONDS);
+  operations.forEach((operation) => builder.addOperation(operation));
+  if (options.memo) builder.addMemo(options.memo);
+  let tx = builder.build();
+  const simulate = async () => {
+    const simulation = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(simulation)) throw toError(simulation.error);
+    return simulation;
+  };
+  if (options.simulate) tx = rpc.assembleTransaction(tx, await simulate()).build();
+  tx.addSignature(signer.address, Buffer.from(await signer.signHash(tx.hash())).toString("base64"));
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new KeepsiesError("Stellar did not accept the transaction. Nothing changed. Try again.", null);
+  const result = await outcome(sent.hash);
+  if (result === "SUCCESS") return sent.hash;
+  if (result === "FAILED" && options.simulate) await simulate();
+  if (result === null) throw new KeepsiesError("Could not confirm the transaction. Check your connection, then try again.", null);
+  throw new KeepsiesError("The transaction did not go through. Nothing changed. Try again.", null);
+}
+
+interface Positions {
+  collateral: Record<string, bigint>;
+  liabilities: Record<string, bigint>;
+}
+
+export async function balanceOf(contract: string, owner: string): Promise<bigint | null> {
+  try {
+    return await read<bigint>(contract, "balance", address(owner));
+  } catch (error) {
+    if (error instanceof KeepsiesError && (error.code === NO_ACCOUNT || error.code === NO_TRUSTLINE)) return null;
+    throw error;
+  }
+}
+
+export const canReceiveDollars = async (owner: string) => (await balanceOf(TOKENS.USDC.contract, owner)) !== null;
+
+interface Token {
+  code: string;
+  decimals: number;
+  classic: Asset | null;
+}
+
+const tokens = new Map<string, Promise<Token>>();
+
+async function readToken(contract: string): Promise<Token> {
+  if (contract === TOKENS.XLM.contract) return { code: "XLM", decimals: 7, classic: null };
+  const [name, symbol, decimals] = await Promise.all([read<string>(contract, "name"), read<string>(contract, "symbol"), read<number>(contract, "decimals")]);
+  const [code, issuer] = name.split(":");
+  const classic = /^[A-Za-z0-9]{1,12}$/.test(code) && StrKey.isValidEd25519PublicKey(issuer ?? "") ? new Asset(code, issuer) : null;
+  return classic?.contractId(PASSPHRASE) === contract ? { code, decimals, classic } : { code: symbol, decimals, classic: null };
+}
+
+function tokenOf(contract: string): Promise<Token> {
+  const token = tokens.get(contract) ?? readToken(contract);
+  tokens.set(contract, token);
+  token.catch(() => tokens.delete(contract));
+  return token;
+}
+
+async function freshPrice(oracle: string, contract: string): Promise<bigint | null> {
+  const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Stellar"), address(contract)]);
+  const data = await read<{ price: bigint; timestamp: bigint } | null>(oracle, "lastprice", asset).catch((error) => {
+    if (error instanceof KeepsiesError) return null;
+    throw error;
+  });
+  return data && data.price > 0n && Number(data.timestamp) + MAX_PRICE_AGE > Date.now() / 1000 ? data.price : null;
+}
+
+const poolAssets = () => read<string[]>(BLEND_POOL, "get_reserve_list");
+const reserve = (contract: string) => read<Reserve>(BLEND_POOL, "get_reserve", address(contract));
+
+async function getPosition(owner: string) {
+  const [positions, list, usdc, dollars] = await Promise.all([
+    read<Positions>(BLEND_POOL, "get_positions", address(owner)),
+    poolAssets(),
+    reserve(TOKENS.USDC.contract),
+    balanceOf(TOKENS.USDC.contract, owner),
+  ]);
+  const owed = positions.liabilities[list.indexOf(TOKENS.USDC.contract)] ?? 0n;
+  return {
+    list,
+    usdc,
+    dollars: dollars ?? 0n,
+    debt: ceilDiv(owed * usdc.data.d_rate, RATE_SCALE),
+    locked: new Map(Object.entries(positions.collateral).map(([index, shares]) => [list[Number(index)], shares])),
+  };
+}
+
+export async function getWallet(owner: string): Promise<Wallet> {
+  const [config, pool, standing, position] = await Promise.all([
+    read<{ limit_bps: number }>(KEEPSIES, "config"),
+    read<{ oracle: string }>(BLEND_POOL, "get_config"),
+    read<{ collateral: bigint; debt: bigint }>(KEEPSIES, "standing", address(owner)),
+    getPosition(owner),
+  ]);
+  const limitBps = BigInt(config.limit_bps);
+  const kept = await Promise.all(
+    position.list.filter((contract) => contract !== TOKENS.USDC.contract).map(async (contract): Promise<Kept | null> => {
+      const [token, asset, price, free] = await Promise.all([tokenOf(contract), reserve(contract), freshPrice(pool.oracle, contract), balanceOf(contract, owner)]);
+      if (price === null) return null;
+      const saved = ((position.locked.get(contract) ?? 0n) * asset.data.b_rate) / RATE_SCALE;
+      const weight = weightOf(asset, position.usdc);
+      return { contract, code: token.code, decimals: token.decimals, price, free: free ?? 0n, saved, weight, canLock: canLock(asset, weight, limitBps) };
+    }),
+  );
+  return {
+    kept: kept.filter((asset) => asset !== null).filter((asset) => asset.canLock || asset.saved > 0n),
+    dollars: position.dollars,
+    debt: position.debt,
+    collateralValue: standing.collateral,
+    debtValue: standing.debt,
+    limitBps,
+    interest: borrowRate(position.usdc),
+  };
+}
+
+export function pay(signer: Signer, bill: Bill, contract: string, lock: bigint) {
+  const args = [address(signer.address), address(bill.payee), address(contract)];
+  return invoke(signer, KEEPSIES, "pay", ...args, i128(lock), i128(bill.amount), order(bill.order));
+}
+
+export interface Receipt {
+  buyer: string;
+  kept: string;
+  locked: bigint;
+  amount: bigint;
+  price: bigint;
+  paid_at: bigint;
+}
+
+export function getReceipt(bill: Bill): Promise<Receipt | null> {
+  return read<Receipt | null>(KEEPSIES, "receipt", address(bill.payee), order(bill.order), i128(bill.amount));
+}
+
+export async function repayAll(signer: Signer): Promise<string> {
+  const position = await getPosition(signer.address);
+  if (missingToRepay(position) > 0n) throw new KeepsiesError("You do not have enough dollars to repay.", null);
+  const request = (type: number, contract: string, amount: bigint) =>
+    xdr.ScVal.scvMap(
+      Object.entries({ address: address(contract), amount: i128(amount), request_type: xdr.ScVal.scvU32(type) }).map(
+        ([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val }),
+      ),
+    );
+  const requests = [];
+  if (position.debt > 0n) requests.push(request(BLEND.repay, TOKENS.USDC.contract, position.debt + REPAY_MARGIN));
+  for (const contract of position.locked.keys()) requests.push(request(BLEND.withdrawCollateral, contract, EVERYTHING));
+  if (requests.length === 0) throw new KeepsiesError("There is nothing to repay.", null);
+  const user = address(signer.address);
+  return invoke(signer, BLEND_POOL, "submit", user, user, user, xdr.ScVal.scvVec(requests));
+}
+
+export async function prepareWallet(signer: Signer): Promise<void> {
+  const held = (contract: string) => balanceOf(contract, signer.address);
+  if ((await held(TOKENS.XLM.contract)) === null) {
+    await server.fundAddress(signer.address).catch(() => null);
+    for (let tries = 0; (await held(TOKENS.XLM.contract)) === null; tries++) {
+      if (tries === FUNDING_TRIES) throw new KeepsiesError("Could not set up the test wallet. Try again.", null);
+      await pause(1000);
+    }
+  }
+  const missing = await Promise.all(
+    (await poolAssets()).map(async (contract) => {
+      const [{ classic }, amount] = await Promise.all([tokenOf(contract), held(contract)]);
+      return classic && amount === null ? [Operation.changeTrust({ asset: classic })] : [];
+    }),
+  );
+  if (missing.flat().length > 0) await send(signer, missing.flat());
+}
