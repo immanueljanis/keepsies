@@ -4,6 +4,7 @@ import {
   Asset,
   BASE_FEE,
   Contract,
+  Keypair,
   Memo,
   Operation,
   StrKey,
@@ -25,6 +26,7 @@ const VALID_SECONDS = 60;
 const FUNDING_TRIES = 10;
 const MAX_PRICE_AGE = 86_400;
 const EVERYTHING = 2n ** 86n;
+const NEEDS_MEMO = "This address needs a memo, which Keepsies cannot send. It may belong to an exchange. Ask for another address.";
 const USDC_ISSUER = TOKENS.USDC.asset.getIssuer()!;
 
 export const server = new rpc.Server(RPC_URL, { timeout: 10_000 });
@@ -137,6 +139,19 @@ export async function balanceOf(contract: string, owner: string): Promise<bigint
 
 export const canReceiveDollars = async (owner: string) => (await balanceOf(TOKENS.USDC.contract, owner)) !== null;
 
+async function needsMemo(owner: string): Promise<boolean> {
+  const accountId = Keypair.fromPublicKey(owner).xdrAccountId();
+  const { entries } = await server.getLedgerEntries(xdr.LedgerKey.data(new xdr.LedgerKeyData({ accountId, dataName: "config.memo_required" })));
+  const entry = entries[0]?.val;
+  return entry?.type === "data" && Buffer.from(entry.data.dataValue.value).toString() === "1";
+}
+
+export async function checkPayee(payee: string): Promise<void> {
+  const [ready, memo] = await Promise.all([canReceiveDollars(payee), needsMemo(payee)]);
+  if (!ready) throw new KeepsiesError("This address cannot receive USDC yet. Turn on USDC in that wallet first.", null);
+  if (memo) throw new KeepsiesError(NEEDS_MEMO, null);
+}
+
 interface Token {
   code: string;
   decimals: number;
@@ -217,7 +232,8 @@ export async function getWallet(owner: string): Promise<Wallet> {
   };
 }
 
-export function pay(signer: Signer, bill: Bill, contract: string, lock: bigint) {
+export async function pay(signer: Signer, bill: Bill, contract: string, lock: bigint): Promise<string> {
+  if (bill.payee !== signer.address && (await needsMemo(bill.payee))) throw new KeepsiesError(NEEDS_MEMO, null);
   const args = [address(signer.address), address(bill.payee), address(contract)];
   return invoke(signer, KEEPSIES, "pay", ...args, i128(lock), i128(bill.amount), order(bill.order));
 }
