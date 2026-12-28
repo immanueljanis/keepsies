@@ -19,11 +19,12 @@ export function useSigner(role: Role): Signer | null {
   }, [secret]);
 }
 
-export async function createTestWallet(role: Role) {
+export async function createTestWallet(role: Role): Promise<string> {
   const key = Keypair.random();
   const signer: Signer = { address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) };
   await prepareWallet(signer);
   store(testKey(role), key.secret());
+  return signer.address;
 }
 
 export const forgetTestWallet = (role: Role) => store(testKey(role), null);
