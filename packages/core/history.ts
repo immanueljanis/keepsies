@@ -38,3 +38,11 @@ export function signedInAs(header: string | undefined, now = Date.now()): string
   if (!address || !isAddress(address) || Math.abs(now - Number(at)) > PROOF_MS) return null;
   return Keypair.fromPublicKey(address).verify(proofHash(address, at), Buffer.from(signature, "hex")) ? address : null;
 }
+
+export function joinHistory(now: HistoryPage, page: HistoryPage, before?: string): HistoryPage {
+  if (before) return before === now.next ? { items: [...now.items, ...page.items], next: page.next } : now;
+  const known = new Set(page.items.map(({ id }) => id));
+  const older = now.items.filter(({ id }) => !known.has(id));
+  const touches = page.next === null || older.length < now.items.length;
+  return touches ? { items: [...page.items, ...older], next: now.next } : page;
+}
