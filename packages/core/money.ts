@@ -17,4 +17,9 @@ export function parseAmount(text: string): bigint | null {
   return amount > 0n ? amount : null;
 }
 
+export function parseDollars(text: string): bigint | null {
+  const amount = parseAmount(text);
+  return amount !== null && amount % CENT === 0n ? amount : null;
+}
+
 export const toText = (amount: bigint) => `${amount / UNIT}.${(amount % UNIT).toString().padStart(7, "0")}`;
