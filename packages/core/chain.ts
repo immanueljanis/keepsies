@@ -16,6 +16,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { BLEND_POOL, KEEPSIES, PASSPHRASE, RPC_URL, TOKENS } from "./config.ts";
 import { isAddress, type Bill } from "./bill.ts";
+import { toText } from "./money.ts";
 import { REPAY_MARGIN, borrowRate, canLock, ceilDiv, missingToRepay, weightOf, type Kept, type Reserve, type Wallet } from "./position.ts";
 
 const RATE_SCALE = 1_000_000_000_000n;
@@ -156,6 +157,15 @@ export async function checkPayee(payee: string): Promise<void> {
   if (!isAddress(payee)) throw new KeepsiesError("This is not a Stellar address. It starts with G and has 56 characters.", null);
   const [ready] = await Promise.all([canReceiveDollars(payee), refuseLostDollars(payee)]);
   if (!ready) throw new KeepsiesError("This address cannot receive USDC yet. Turn on USDC in that wallet first.", null);
+}
+
+export async function withdrawAll(signer: Signer, to: string): Promise<{ hash: string; amount: bigint }> {
+  if (to === signer.address) throw new KeepsiesError("This is the address of this wallet. Type another one.", null);
+  await checkPayee(to);
+  const amount = await balanceOf(TOKENS.USDC.contract, signer.address);
+  if (!amount) throw new KeepsiesError("There was nothing to withdraw.", null);
+  const hash = await send(signer, [Operation.payment({ destination: to, asset: TOKENS.USDC.asset, amount: toText(amount) })]);
+  return { hash, amount };
 }
 
 interface Token {
