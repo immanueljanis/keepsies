@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { billLink, newOrder, orderOf, readBill } from "./bill.ts";
+import { billFromLink, billLink, newOrder, orderOf, readBill } from "./bill.ts";
 
 const bill = { payee: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", amount: 50_000_000n, order: newOrder(), shop: "Kopi & Senja", note: "Two coffees" };
 const paramsOf = (link: string) => Object.fromEntries(new URL(link).searchParams);
@@ -8,6 +8,8 @@ const params = paramsOf(billLink("https://keepsies.test", bill));
 
 test("a bill survives the trip through its link", () => {
   assert.deepEqual(readBill(params), bill);
+  assert.deepEqual(billFromLink(` ${billLink("https://keepsies.test", bill)}\n`), bill);
+  for (const text of ["", "hello", "https://keepsies.test/pay", "https://keepsies.test/pay?to=x"]) assert.equal(billFromLink(text), null, text);
 });
 
 test("a bill link with a wrong payee, amount or order is refused", () => {
