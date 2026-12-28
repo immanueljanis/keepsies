@@ -23,6 +23,8 @@ export async function createTestWallet(role: Role): Promise<string> {
   const key = Keypair.random();
   const signer: Signer = { address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) };
   await prepareWallet(signer);
+  const earlier = localStorage.getItem(testKey(role));
+  if (earlier) return Keypair.fromSecret(earlier).publicKey();
   store(testKey(role), key.secret());
   return signer.address;
 }
