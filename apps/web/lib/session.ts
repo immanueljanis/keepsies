@@ -62,11 +62,16 @@ export function useWallet(address: string | undefined) {
     setState((before) => ({ address, wallet: result.wallet ?? (before?.address === address ? before.wallet : null), error: result.error }));
   }, [address]);
   useEffect(() => {
-    const first = setTimeout(refresh, 0);
-    const timer = setInterval(refresh, REFRESH_MS);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const loop = async () => {
+      await refresh();
+      if (!stopped) timer = setTimeout(loop, REFRESH_MS);
+    };
+    timer = setTimeout(loop, 0);
     return () => {
-      clearTimeout(first);
-      clearInterval(timer);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, [refresh]);
   const current = state?.address === address ? state : null;
