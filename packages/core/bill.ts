@@ -1,5 +1,6 @@
-import { StrKey, hash } from "@stellar/stellar-sdk";
-import { CENT } from "./money.ts";
+import { Networks, StrKey, hash } from "@stellar/stellar-sdk";
+import { PASSPHRASE, TOKENS } from "./config.ts";
+import { CENT, parseDollars } from "./money.ts";
 
 export interface Bill {
   payee: string;
@@ -33,3 +34,36 @@ export function readBill(params: Record<string, string | string[] | undefined>):
 }
 
 export const billFromLink = (link: string) => readBill(Object.fromEntries(new URLSearchParams(link.trim().split("?")[1] ?? "")));
+
+export interface PayRequest {
+  payee: string;
+  amount: bigint | null;
+  note: string;
+}
+export type Code = { bill: NamedBill } | { request: PayRequest } | { problem: string };
+
+const PAY_REQUEST = /^web\+stellar:pay\?/i;
+const UNSUPPORTED = ["memo", "callback", "origin_domain", "signature"];
+
+export function readCode(text: string): Code {
+  const code = text.trim();
+  if (isAddress(code)) return { request: { payee: code, amount: null, note: "" } };
+  if (PAY_REQUEST.test(code)) return readPayRequest(new URLSearchParams(code.replace(PAY_REQUEST, "")));
+  const bill = billFromLink(code);
+  return bill ? { bill } : { problem: "This is not a Keepsies bill or a Stellar address." };
+}
+
+function readPayRequest(query: URLSearchParams): Code {
+  const payee = query.get("destination") ?? "";
+  if (!isAddress(payee)) return { problem: "This QR code has no Stellar address that Keepsies can pay." };
+  if ((query.get("network_passphrase") ?? Networks.PUBLIC) !== PASSPHRASE) return { problem: "This QR code is for another Stellar network." };
+  if (UNSUPPORTED.some((key) => query.has(key))) return { problem: "This QR code needs a memo or a check that Keepsies cannot do. Ask for a plain address." };
+  const text = query.get("amount");
+  const dollars = TOKENS.USDC.asset;
+  const asksDollars = query.get("asset_code") === dollars.getCode() && query.get("asset_issuer") === dollars.getIssuer();
+  const asksNothing = text === null && !query.has("asset_code") && !query.has("asset_issuer");
+  if (!asksDollars && !asksNothing) return { problem: "This QR code asks for another asset. Keepsies pays in USDC." };
+  const amount = text === null ? null : parseDollars(text);
+  if (text !== null && amount === null) return { problem: "The amount in this QR code is not valid." };
+  return { request: { payee, amount, note: (query.get("msg") ?? "").slice(0, MAX_TEXT) } };
+}
