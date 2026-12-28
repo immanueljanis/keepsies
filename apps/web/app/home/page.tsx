@@ -10,7 +10,6 @@ import { Problem } from "@/components/problem";
 import { WalletGate } from "@/components/wallet-gate";
 import { useHistory } from "@/lib/history";
 import { requestTestTokens, useAction, useWallet } from "@/lib/session";
-import { OpenLink } from "./open-link";
 
 const LATEST = 3;
 const TEST_BONDS: string[] = [TOKENS.CETES.contract, TOKENS.TESOURO.contract];
@@ -38,7 +37,9 @@ function Overview({ signer }: { signer: Signer }) {
     <>
       <Problem text={error} />
       <h2>You can spend {dollars(spendable(wallet))}</h2>
-      <OpenLink />
+      <p>
+        <Link href="/scan">Scan to pay</Link>
+      </p>
       <Owed wallet={wallet} />
       <Kept wallet={wallet} />
       {wallet.kept.some(({ contract, free, saved }) => TEST_BONDS.includes(contract) && free + saved === 0n) && (
