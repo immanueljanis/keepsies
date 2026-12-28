@@ -12,7 +12,7 @@ test("a bill survives the trip through its link", () => {
 
 test("a bill link with a wrong payee, amount or order is refused", () => {
   const wrong = [
-    { to: "GABC" }, { to: "" }, { amount: "0" }, { amount: "-5" }, { amount: "1.5" }, { amount: "1e9" }, { amount: "1".repeat(16) },
+    { to: "GABC" }, { to: "" }, { amount: "0" }, { amount: "-5" }, { amount: "1.5" }, { amount: "1" }, { amount: "50000001" }, { amount: "1e9" }, { amount: "1".repeat(16) },
     { order: "ab" }, { order: bill.order.toUpperCase().replace(/^./, "G") }, { to: [bill.payee, bill.payee] },
   ];
   for (const change of wrong) assert.equal(readBill({ ...params, ...change }), null, JSON.stringify(change));

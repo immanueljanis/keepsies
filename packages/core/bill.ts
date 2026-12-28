@@ -1,4 +1,5 @@
 import { StrKey, hash } from "@stellar/stellar-sdk";
+import { CENT } from "./money.ts";
 
 export interface Bill {
   payee: string;
@@ -25,6 +26,6 @@ export function billLink(origin: string, bill: NamedBill): string {
 export function readBill(params: Record<string, string | string[] | undefined>): NamedBill | null {
   const text = (key: string) => (typeof params[key] === "string" ? params[key] : "");
   const [payee, amount, order] = [text("to"), text("amount"), text("order")];
-  if (!StrKey.isValidEd25519PublicKey(payee) || !/^[1-9]\d{0,14}$/.test(amount) || !/^[0-9a-f]{64}$/.test(order)) return null;
+  if (!StrKey.isValidEd25519PublicKey(payee) || !/^[1-9]\d{0,14}$/.test(amount) || BigInt(amount) % CENT !== 0n || !/^[0-9a-f]{64}$/.test(order)) return null;
   return { payee, amount: BigInt(amount), order, shop: text("shop").slice(0, MAX_TEXT), note: text("note").slice(0, MAX_TEXT) };
 }
