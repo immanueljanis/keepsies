@@ -114,10 +114,11 @@ async function submit(signer: Signer, operations: xdr.Operation[], options: { si
   };
   if (options.simulate) tx = rpc.assembleTransaction(tx, await simulate()).build();
   tx.addSignature(signer.address, Buffer.from(await signer.signHash(tx.hash())).toString("base64"));
-  const sent = await server.sendTransaction(tx);
-  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new KeepsiesError("Stellar did not accept the transaction. Nothing changed. Try again.", null);
-  const result = await outcome(sent.hash);
-  if (result === "SUCCESS") return sent.hash;
+  const sent = await server.sendTransaction(tx).catch(() => null);
+  if (sent?.status === "ERROR" || sent?.status === "TRY_AGAIN_LATER") throw new KeepsiesError("Stellar did not accept the transaction. Nothing changed. Try again.", null);
+  const hash = sent?.hash ?? Buffer.from(tx.hash()).toString("hex");
+  const result = await outcome(hash);
+  if (result === "SUCCESS") return hash;
   if (result === "FAILED" && options.simulate) await simulate();
   if (result === null) throw new KeepsiesError("Could not confirm the transaction. Check your connection, then try again.", null);
   throw new KeepsiesError("The transaction did not go through. Nothing changed. Try again.", null);
