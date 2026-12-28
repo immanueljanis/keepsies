@@ -1,0 +1,40 @@
+import { Keypair, hash } from "@stellar/stellar-sdk";
+import { isAddress } from "./bill.ts";
+import type { Signer } from "./chain.ts";
+
+const PROOF_MS = 5 * 60_000;
+
+export interface AssetAmount {
+  code: string;
+  decimals: number;
+  amount: string;
+}
+export interface HistoryItem {
+  id: string;
+  hash: string;
+  at: string;
+  kind: "paid" | "received" | "cash_out" | "repaid";
+  amount: string;
+  kept: (AssetAmount & { price: string }) | null;
+  returned: AssetAmount[];
+  party: string | null;
+  shop: string | null;
+  note: string | null;
+}
+export interface HistoryPage {
+  items: HistoryItem[];
+  next: string | null;
+}
+
+const proofHash = (address: string, at: string) => hash(Buffer.from(`Read the Keepsies history of ${address} at ${at}`));
+
+export async function signIn(signer: Signer, now = Date.now()): Promise<string> {
+  const signature = await signer.signHash(proofHash(signer.address, String(now)));
+  return `Keepsies ${signer.address}.${now}.${Buffer.from(signature).toString("hex")}`;
+}
+
+export function signedInAs(header: string | undefined, now = Date.now()): string | null {
+  const [, address, at, signature] = header?.match(/^Keepsies (G[A-Z2-7]{55})\.(\d{13})\.([0-9a-f]{128})$/) ?? [];
+  if (!address || !isAddress(address) || Math.abs(now - Number(at)) > PROOF_MS) return null;
+  return Keypair.fromPublicKey(address).verify(proofHash(address, at), Buffer.from(signature, "hex")) ? address : null;
+}
