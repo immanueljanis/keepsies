@@ -1,0 +1,13 @@
+target/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/
+docs/
+.DS_Store
+.claude/
+.playwright-mcp/
+test_snapshots/
