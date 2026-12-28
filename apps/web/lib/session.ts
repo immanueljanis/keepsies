@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
-import { getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
+import { balanceOf, getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
+import { TOKENS } from "@keepsies/core/config.ts";
 import { callApi, postJson } from "./api.ts";
 import { store, useStored } from "./store.ts";
 
@@ -74,6 +75,13 @@ function usePolled<T>(address: string, read: (address: string) => Promise<T>) {
 export function useWallet(address: string) {
   const { value: wallet, error, refresh } = usePolled(address, getWallet);
   return { wallet, error, refresh };
+}
+
+const readDollars = async (address: string) => (await balanceOf(TOKENS.USDC.contract, address)) ?? 0n;
+
+export function useDollars(address: string) {
+  const { value: balance, error, refresh } = usePolled(address, readDollars);
+  return { balance, error, refresh };
 }
 
 export function useAction() {
