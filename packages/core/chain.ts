@@ -153,7 +153,7 @@ async function readToken(contract: string): Promise<Token> {
   return classic?.contractId(PASSPHRASE) === contract ? { code, decimals, classic } : { code: symbol, decimals, classic: null };
 }
 
-function tokenOf(contract: string): Promise<Token> {
+export function tokenOf(contract: string): Promise<Token> {
   const token = tokens.get(contract) ?? readToken(contract);
   tokens.set(contract, token);
   token.catch(() => tokens.delete(contract));
