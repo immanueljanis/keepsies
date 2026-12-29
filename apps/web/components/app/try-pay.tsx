@@ -54,7 +54,7 @@ export function TryPay({ code, total, most, lockOf }: Props) {
           value={price}
           aria-valuetext={`${usd(price)} locks ${units(lock)} ${code}`}
           onChange={(event) => setPicked(Number(event.target.value))}
-          className="mt-3 block h-11 w-full accent-accent-fg focus-visible:outline-accent-fg"
+          className="range-light mt-3 block h-11 w-full focus-visible:outline-accent-fg"
         />
       </div>
       <dl className="grid grid-cols-3 gap-3">
