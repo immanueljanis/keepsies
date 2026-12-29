@@ -166,7 +166,7 @@ The test tokens come from one small wallet, so the API limits them to three gift
 
 **In the browser, without an install:** open [keepsies-pay.vercel.app/shop](https://keepsies-pay.vercel.app/shop), open a shop and show a QR code. Scan it with a phone, or click it. Make a test wallet, pay, and see both sides change.
 
-**On your computer:** `npm install && npm run dev`, with Docker running.
+**On your computer:** `npm install && cp apps/api/.env.example apps/api/.env && npm run dev`, with Docker running. It needs no key.
 
 1. Install Node 24.2 or later and Docker, then run `npm install`.
 2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer.
