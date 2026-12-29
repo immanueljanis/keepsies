@@ -5,12 +5,17 @@ import { TOKENS, UNIT } from "@keepsies/core/config.ts";
 import { toText } from "@keepsies/core/money.ts";
 import { missingToRepay } from "@keepsies/core/position.ts";
 import { Refusal } from "./errors.ts";
+import { within, type Reserve } from "./limits.ts";
 
 const BONDS = { CETES: 300n * UNIT, TESOURO: 40n * UNIT };
 const MAX_DOLLARS = 25n * UNIT;
 const INTEREST_ROOM = UNIT / 20n;
 
 type Kind = "bonds" | "dollars";
+export interface TokenRequest {
+  address: string;
+  kind: Kind;
+}
 type Gift = { asset: "CETES" | "TESOURO" | "USDC"; amount: bigint };
 export type Sent = { asset: string; amount: string }[];
 
@@ -31,10 +36,11 @@ async function giftsFor(address: string, kind: Kind): Promise<Gift[]> {
   return [{ asset: "USDC", amount: missing + INTEREST_ROOM > MAX_DOLLARS ? MAX_DOLLARS : missing + INTEREST_ROOM }];
 }
 
-async function give(treasury: Signer, address: string, kind: Kind) {
+async function give(treasury: Signer, { address, kind }: TokenRequest, reserve: Reserve): Promise<Sent> {
   if (!(await canReceiveDollars(address))) throw new Refusal("WALLET_NOT_READY", "This wallet is not ready. Set it up first.");
   const gifts = (await giftsFor(address, kind)).map(({ asset, amount }) => ({ asset, amount: toText(amount) }));
-  if (gifts.length > 0) await send(treasury, gifts.map(({ asset, amount }) => Operation.payment({ destination: address, asset: TOKENS[asset].asset, amount })));
+  if (gifts.length === 0) return [];
+  await within(reserve, () => send(treasury, gifts.map(({ asset, amount }) => Operation.payment({ destination: address, asset: TOKENS[asset].asset, amount }))));
   return gifts;
 }
 
@@ -50,12 +56,16 @@ function treasurySigner(kind: Kind): Signer {
   return { address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) };
 }
 
-export async function sendTestTokens({ address, kind }: { address?: unknown; kind?: unknown }): Promise<Sent> {
+export function readTokenRequest({ address, kind }: { address?: unknown; kind?: unknown }): TokenRequest {
   if (typeof address !== "string" || !isAddress(address) || (kind !== "bonds" && kind !== "dollars")) {
     throw new Refusal("INVALID_INPUT", "Send a Stellar address and a kind: bonds or dollars.");
   }
-  const treasury = treasurySigner(kind);
-  const turn = queue.then(() => give(treasury, address, kind));
+  return { address, kind };
+}
+
+export async function sendTestTokens(request: TokenRequest, reserve: Reserve): Promise<Sent> {
+  const treasury = treasurySigner(request.kind);
+  const turn = queue.then(() => give(treasury, request, reserve));
   queue = turn.catch(() => null);
   return turn.catch((error) => {
     if (error instanceof Refusal) throw error;

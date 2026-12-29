@@ -44,7 +44,7 @@ before(async () => {
 after(() => postgres.close());
 beforeEach(async () => {
   await db.query("TRUNCATE bills, payments, repayments, progress");
-  app = createApp(db, async () => [{ asset: "CETES", amount: "300.0000000" }]);
+  app = createApp(db);
 });
 
 const post = (path: string, body: unknown) => app.request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });

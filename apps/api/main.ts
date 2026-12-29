@@ -6,12 +6,14 @@ import { follow } from "./indexer.ts";
 const STOP_LIMIT_MS = 8_000;
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is missing. See apps/api/.env.example.");
+const webSecret = process.env.WEB_SECRET;
+if (!webSecret) console.warn("WEB_SECRET is missing. All visitors of a public site would share one limit.");
 
 const db = connect(url);
 await applySchema(db);
 const stopping = new AbortController();
 const following = follow(db, stopping.signal);
-const server = serve({ fetch: createApp(db).fetch, port: Number(process.env.PORT ?? 4000) }, ({ port }) => console.log(`API listening on port ${port}`));
+const server = serve({ fetch: createApp(db, { webSecret }).fetch, port: Number(process.env.PORT ?? 4000) }, ({ port }) => console.log(`API listening on port ${port}`));
 
 async function stop() {
   if (stopping.signal.aborted) return;
