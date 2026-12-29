@@ -2,10 +2,13 @@ import { Asset, Networks } from "@stellar/stellar-sdk";
 
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
-export const KEEPSIES = "CABJVFPOLORV4GMIZMKTUR4BUXXNETIGN2B4FVV5FPX4PJJ5R3BT3TSE";
-export const BLEND_POOL = "CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW";
+export const KEEPSIES = "CCQDHBBXFT4PD6QIW2EJUDJVEWCWMJT6AFMJ3FFIHKJYE6KK346KAIKF";
+export const BLEND_POOL = "CDVRAT5PUH4UZXECCJXHYVIX57FN2GDX7554WCIJPUD2BB5QL2KLUIUM";
 
 export const UNIT = 10_000_000n;
+
+/** The wallet that made the test copies, the test pool and its price oracle. */
+const TREASURY = "GAUEOFBHARTDH7RIJIJDVVNMJEIUEA6U3TV7ZC73KFLKFN5YC4SPJESM";
 
 const token = (asset: Asset) => ({ asset, contract: asset.contractId(PASSPHRASE) });
 
@@ -13,5 +16,12 @@ export const TOKENS = {
   XLM: token(Asset.native()),
   CETES: token(new Asset("CETES", "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4")),
   TESOURO: token(new Asset("TESOURO", "GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4")),
+  EURC: token(new Asset("EURC", TREASURY)),
+  USTRY: token(new Asset("USTRY", TREASURY)),
+  PYUSD: token(new Asset("PYUSD", TREASURY)),
+  BTC: token(new Asset("BTC", TREASURY)),
+  ETH: token(new Asset("ETH", TREASURY)),
   USDC: token(new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5")),
 };
+
+export type TokenCode = keyof typeof TOKENS;
