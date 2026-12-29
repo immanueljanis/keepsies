@@ -218,7 +218,7 @@ export function Story() {
             </span>{" "}
             <span className="chips">
               <span className="chip" style={order(2)}>Keep</span>{" "}
-              <span className="chip" style={order(4)}>your XLM.</span>
+              <span className="chip" style={order(4)}>what&rsquo;s yours.</span>
             </span>
           </h1>
           <p className="enter mt-5 text-lg text-text-secondary" style={order(5)}>
