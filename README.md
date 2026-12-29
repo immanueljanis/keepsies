@@ -7,6 +7,7 @@
 Pay a shop or cash out dollars against what you hold: XLM, bonds, euros, Bitcoin or Ether. Repay later, and everything you locked comes back.
 
 [![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-17191B?logo=stellar&logoColor=white)](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5)
+[![Contract verified](https://img.shields.io/badge/contract-verified-1A56F0)](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5)
 [![Blend v2](https://img.shields.io/badge/lending-Blend_v2-82A6C4)](https://docs.blend.capital/)
 
 Stellar Hacks: Full Orbit
@@ -73,17 +74,17 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 
 ### Check the contract yourself
 
-GitHub Actions built the contract from the tag `v0.1.0`, and that file is on testnet. `rust-toolchain.toml` fixes the compiler, so every build gives the same file. You need Rust and the Stellar CLI 30.1.0.
+The contract is [verified on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5). GitHub Actions built and [signed](https://github.com/immanueljanis/keepsies/attestations/88340902) it from the tag `v0.1.0-signed`, and that file is on testnet. `rust-toolchain.toml` fixes the compiler, so every build gives the same file. You need Rust and the Stellar CLI 30.1.0.
 
 ```sh
-git checkout v0.1.0
+git checkout v0.1.0-signed
 stellar contract build --package keepsies --optimize --out-dir out \
   --meta source_repo=github:immanueljanis/keepsies --meta home_domain=keepsies-pay.vercel.app
 stellar contract fetch --network testnet --out-file out/onchain.wasm --id CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5
 shasum -a 256 out/*.wasm
 ```
 
-Both files must show `8e3d30d0978a060c578da759a2c3f493afb1078b46a621d9ae03ca05b308059b`. The explorer does not mark the contract as verified yet, because GitHub signs only the builds of public repositories.
+Both files must show `8e3d30d0978a060c578da759a2c3f493afb1078b46a621d9ae03ca05b308059b`.
 
 ## Architecture
 
@@ -167,3 +168,7 @@ The test tokens come from one small wallet, so the API limits them: three gifts 
 | `node apps/api/scripts/test-pool.ts 1000` | Makes a new test pool that lends 1,000 USDC, with its oracle, its assets and a Keepsies contract. |
 | `npx wrangler deploy --config apps/api/wrangler.jsonc` | Publishes the Cloudflare Worker that stands in front of the API. |
 | `stellar contract build --package keepsies` | Builds the contract. |
+
+## License
+
+[MIT](LICENSE)
