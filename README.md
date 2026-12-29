@@ -168,6 +168,7 @@ The test tokens come from one small wallet, so the API limits them: three gifts 
 | `npm run check` | Contract tests, unit tests, types, lint and build. It needs Rust with `cargo` on the path. |
 | `npm run test:testnet` | Real payments with every asset, repayments and a cash-out transfer on testnet. It needs the Stellar CLI key `keepsies-treasury`. |
 | `node apps/api/scripts/test-pool.ts 1000` | Makes a new test pool that lends 1,000 USDC, with its oracle, its assets and a Keepsies contract. |
+| `railway up --service api` | Publishes the API on Railway, from `apps/api/Dockerfile`. PostgreSQL runs next to it and has no public address. |
 | `npx wrangler deploy --config apps/api/wrangler.jsonc` | Publishes the Cloudflare Worker that stands in front of the API. |
 | `stellar contract build --package keepsies` | Builds the contract. |
 
