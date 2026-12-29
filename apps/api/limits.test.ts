@@ -52,23 +52,14 @@ test("many requests at the same time do not pass the limit", async () => {
   assert.equal(given, 3);
 });
 
-test("everybody together gets eight gifts of each kind a day", async () => {
-  const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(`1.1.1.${i}`)));
-  assert.equal(answers.filter(({ status }) => status === 200).length, 8);
-  for (let i = 0; i < 4; i += 1) assert.match((await errorOf(await ask("9.9.9.9"))).message, /for today are gone\. Try again in 24 hours/);
-  assert.equal((await ask("9.9.9.9", "dollars")).status, 200);
-  clock += 24 * HOUR;
-  assert.equal((await ask("9.9.9.9")).status, 200);
-});
-
-test("one person cannot take the gifts of the whole day by waiting", async () => {
-  const statuses = [];
+test("a day has no limit, for one person or for everybody together", async () => {
+  const answers = await Promise.all(Array.from({ length: 60 }, (_, i) => ask(`1.1.1.${i}`)));
+  assert(answers.every(({ status }) => status === 200));
   for (let hour = 0; hour < 24; hour += 1) {
-    for (let i = 0; i < 3; i += 1) statuses.push((await ask("1.1.1.1")).status);
+    for (let i = 0; i < 3; i += 1) assert.equal((await ask("9.9.9.9")).status, 200);
+    assert.equal((await ask("9.9.9.9")).status, 429);
     clock += HOUR;
   }
-  assert.equal(statuses.filter((status) => status === 200).length, 4);
-  assert.equal((await ask("1.1.1.1")).status, 200);
 });
 
 test("a gift that fails, or sends nothing, does not count", async () => {

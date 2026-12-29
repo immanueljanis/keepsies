@@ -44,7 +44,7 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, webSecret, now 
   app.get("/health", (c) => c.json({ ok: true }));
 
   app.post("/api/bills", async (c) => {
-    take(["bills", c.var.client]);
+    take("bills", c.var.client);
     const bill = readBill((await bodyOf(c)) as Parameters<typeof readBill>[0]);
     if (!bill) throw new Refusal("INVALID_INPUT", "This bill is not complete.");
     await saveBill(db, bill);
@@ -52,7 +52,7 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, webSecret, now 
   });
 
   app.get("/api/history", async (c) => {
-    take(["history", c.var.client]);
+    take("history", c.var.client);
     const owner = signedInAs(c.req.header("Authorization"));
     if (!owner) throw new Refusal("NOT_SIGNED_IN", "Sign in with your wallet again.");
     const before = c.req.query("before") ?? null;
@@ -63,9 +63,9 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, webSecret, now 
 
   app.post("/api/test-tokens", async (c) => {
     const { client } = c.var;
-    take(["tokenRequests", client]);
+    take("tokenRequests", client);
     const request = readTokenRequest(await bodyOf(c));
-    return c.json({ sent: await giveTokens(request, () => take(["gifts", client], ["giftsToday", client], ["dailyGifts", request.kind])) });
+    return c.json({ sent: await giveTokens(request, () => take("gifts", client)) });
   });
 
   app.notFound((c) => refuse(c, new Refusal("NOT_FOUND", "There is nothing here.")));
