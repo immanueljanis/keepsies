@@ -18,6 +18,7 @@ import { BLEND_POOL, KEEPSIES, PASSPHRASE, RPC_URL, TOKENS } from "./config.ts";
 import { isAddress, type Bill } from "./bill.ts";
 import { toText } from "./money.ts";
 import { REPAY_MARGIN, borrowRate, canLock, ceilDiv, missingToRepay, weightOf, type Kept, type Reserve, type Wallet } from "./position.ts";
+import { shared } from "./shared.ts";
 
 const RATE_SCALE = 1_000_000_000_000n;
 const BLEND = { withdrawCollateral: 3, repay: 5 };
@@ -210,8 +211,14 @@ async function freshPrice(oracle: string, contract: string): Promise<bigint | nu
   return data && data.price > 0n && Number(data.timestamp) + MAX_PRICE_AGE > Date.now() / 1000 ? data.price : null;
 }
 
-const poolAssets = () => read<string[]>(BLEND_POOL, "get_reserve_list");
+const poolAssets = () => shared("assets", () => read<string[]>(BLEND_POOL, "get_reserve_list"));
 const reserve = (contract: string) => read<Reserve>(BLEND_POOL, "get_reserve", address(contract));
+
+/** The limit of the contract, the oracle of the pool, and the rules and the price of one asset. */
+const getLimit = () => shared("limit", () => read<{ limit_bps: number }>(KEEPSIES, "config"));
+const getPool = () => shared("pool", () => read<{ oracle: string }>(BLEND_POOL, "get_config"));
+const rulesOf = (contract: string) => shared(`rules ${contract}`, () => reserve(contract));
+const priceOf = (oracle: string, contract: string) => shared(`price ${contract}`, () => freshPrice(oracle, contract));
 
 async function getPosition(owner: string) {
   const [positions, list, usdc, dollars] = await Promise.all([
@@ -232,15 +239,15 @@ async function getPosition(owner: string) {
 
 export async function getWallet(owner: string): Promise<Wallet> {
   const [config, pool, standing, position] = await Promise.all([
-    read<{ limit_bps: number }>(KEEPSIES, "config"),
-    read<{ oracle: string }>(BLEND_POOL, "get_config"),
+    getLimit(),
+    getPool(),
     read<{ collateral: bigint; debt: bigint }>(KEEPSIES, "standing", address(owner)),
     getPosition(owner),
   ]);
   const limitBps = BigInt(config.limit_bps);
   const kept = await Promise.all(
     position.list.filter((contract) => contract !== TOKENS.USDC.contract).map(async (contract): Promise<Kept | null> => {
-      const [token, asset, price, free] = await Promise.all([tokenOf(contract), reserve(contract), freshPrice(pool.oracle, contract), balanceOf(contract, owner)]);
+      const [token, asset, price, free] = await Promise.all([tokenOf(contract), rulesOf(contract), priceOf(pool.oracle, contract), balanceOf(contract, owner)]);
       if (price === null) return null;
       const saved = ((position.locked.get(contract) ?? 0n) * asset.data.b_rate) / RATE_SCALE;
       const weight = weightOf(asset, position.usdc);
@@ -261,15 +268,15 @@ export async function getWallet(owner: string): Promise<Wallet> {
 /** Prices, limit and interest as an empty wallet sees them, for pages without a wallet. */
 export async function getMarket(): Promise<Wallet> {
   const [config, pool, list, usdc] = await Promise.all([
-    read<{ limit_bps: number }>(KEEPSIES, "config"),
-    read<{ oracle: string }>(BLEND_POOL, "get_config"),
+    getLimit(),
+    getPool(),
     poolAssets(),
     reserve(TOKENS.USDC.contract),
   ]);
   const limitBps = BigInt(config.limit_bps);
   const kept = await Promise.all(
     list.filter((contract) => contract !== TOKENS.USDC.contract).map(async (contract): Promise<Kept | null> => {
-      const [token, asset, price] = await Promise.all([tokenOf(contract), reserve(contract), freshPrice(pool.oracle, contract)]);
+      const [token, asset, price] = await Promise.all([tokenOf(contract), rulesOf(contract), priceOf(pool.oracle, contract)]);
       if (price === null) return null;
       const weight = weightOf(asset, usdc);
       return { contract, code: token.code, decimals: token.decimals, price, free: 0n, saved: 0n, weight, canLock: canLock(asset, weight, limitBps) };
