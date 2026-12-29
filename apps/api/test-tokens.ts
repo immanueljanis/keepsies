@@ -32,15 +32,20 @@ async function giftsFor(address: string, kind: Kind): Promise<Gift[]> {
 }
 
 async function give(treasury: Signer, address: string, kind: Kind) {
-  if (!(await canReceiveDollars(address))) throw new Refusal("WALLET_NOT_READY", "Set up this wallet first.");
+  if (!(await canReceiveDollars(address))) throw new Refusal("WALLET_NOT_READY", "This wallet is not ready. Set it up first.");
   const gifts = (await giftsFor(address, kind)).map(({ asset, amount }) => ({ asset, amount: toText(amount) }));
   if (gifts.length > 0) await send(treasury, gifts.map(({ asset, amount }) => Operation.payment({ destination: address, asset: TOKENS[asset].asset, amount })));
   return gifts;
 }
 
-function treasurySigner(): Signer {
+const NOT_READY = {
+  bonds: "Test bonds are not ready yet. Pay with your XLM for now.",
+  dollars: "Test dollars are not ready yet. Try again later.",
+};
+
+function treasurySigner(kind: Kind): Signer {
   const secret = process.env.TREASURY_SECRET;
-  if (!secret) throw new Refusal("CONFIG_MISSING", "The test account is not set up on this server.");
+  if (!secret) throw new Refusal("CONFIG_MISSING", NOT_READY[kind]);
   const key = Keypair.fromSecret(secret);
   return { address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) };
 }
@@ -49,7 +54,7 @@ export async function sendTestTokens({ address, kind }: { address?: unknown; kin
   if (typeof address !== "string" || !isAddress(address) || (kind !== "bonds" && kind !== "dollars")) {
     throw new Refusal("INVALID_INPUT", "Send a Stellar address and a kind: bonds or dollars.");
   }
-  const treasury = treasurySigner();
+  const treasury = treasurySigner(kind);
   const turn = queue.then(() => give(treasury, address, kind));
   queue = turn.catch(() => null);
   return turn.catch((error) => {
