@@ -67,22 +67,30 @@ function toError(detail: string): KeepsiesError {
   return new KeepsiesError(REASONS[code] ?? `Stellar rejected this (code ${code}). Try again.`, code);
 }
 
-const address = (value: string) => new Address(value).toScVal();
+export const address = (value: string) => new Address(value).toScVal();
 const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
 const order = (hex: string) => xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
 
-async function read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
+interface Network {
+  server: rpc.Server;
+  passphrase: string;
+}
+
+/** Calls a contract without a transaction, on the given network. */
+export async function readOn<T>(network: Network, contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
   const source = new Account(USDC_ISSUER, "0");
-  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
+  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: network.passphrase })
     .addOperation(new Contract(contract).call(method, ...args))
     .setTimeout(VALID_SECONDS)
     .build();
-  const result = await server.simulateTransaction(tx);
+  const result = await network.server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(result)) throw toError(result.error);
   return scValToNative(result.result!.retval) as T;
 }
 
-const invoke = (signer: Signer, contract: string, method: string, ...args: xdr.ScVal[]) =>
+export const read = <T>(contract: string, method: string, ...args: xdr.ScVal[]) => readOn<T>({ server, passphrase: PASSPHRASE }, contract, method, ...args);
+
+export const invoke = (signer: Signer, contract: string, method: string, ...args: xdr.ScVal[]) =>
   submit(signer, [new Contract(contract).call(method, ...args)], { simulate: true });
 
 export const send = (signer: Signer, operations: xdr.Operation[], options: { memo?: Memo; account?: Account } = {}) =>
@@ -100,7 +108,7 @@ async function outcome(hash: string): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND"
   return last;
 }
 
-async function submit(signer: Signer, operations: xdr.Operation[], options: { simulate: boolean; memo?: Memo; account?: Account }) {
+export async function submit(signer: Signer, operations: xdr.Operation[], options: { simulate: boolean; memo?: Memo; account?: Account }) {
   const builder = new TransactionBuilder(options.account ?? (await server.getAccount(signer.address)), {
     fee: (Number(BASE_FEE) * 10).toString(),
     networkPassphrase: PASSPHRASE,
@@ -174,10 +182,12 @@ interface Token {
   classic: Asset | null;
 }
 
-const tokens = new Map<string, Promise<Token>>();
+/** The tokens that Keepsies knows need no question to the network. A new asset of the pool is read from the chain. */
+const tokens = new Map<string, Promise<Token>>(
+  Object.entries(TOKENS).map(([code, { asset, contract }]) => [contract, Promise.resolve({ code, decimals: 7, classic: asset.isNative() ? null : asset })]),
+);
 
 async function readToken(contract: string): Promise<Token> {
-  if (contract === TOKENS.XLM.contract) return { code: "XLM", decimals: 7, classic: null };
   const [name, symbol, decimals] = await Promise.all([read<string>(contract, "name"), read<string>(contract, "symbol"), read<number>(contract, "decimals")]);
   const [code, issuer] = name.split(":");
   const classic = /^[A-Za-z0-9]{1,12}$/.test(code) && StrKey.isValidEd25519PublicKey(issuer ?? "") ? new Asset(code, issuer) : null;
