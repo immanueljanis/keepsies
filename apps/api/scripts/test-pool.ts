@@ -18,7 +18,7 @@ const WASM = {
   factory: "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9",
   backstop: "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2",
   pool: "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
-  keepsies: "4672dbeb23c17a89c7872657e3923e012da01826a25412417657c579650d087d",
+  keepsies: "8e3d30d0978a060c578da759a2c3f493afb1078b46a621d9ae03ca05b308059b",
 };
 
 /** The share of its value that Blend counts for each asset: XLM, CETES, TESOURO, BTC and ETH as in the public Blend test pools. */

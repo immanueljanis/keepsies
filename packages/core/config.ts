@@ -2,7 +2,7 @@ import { Asset, Networks } from "@stellar/stellar-sdk";
 
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
-export const KEEPSIES = "CCQDHBBXFT4PD6QIW2EJUDJVEWCWMJT6AFMJ3FFIHKJYE6KK346KAIKF";
+export const KEEPSIES = "CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5";
 export const BLEND_POOL = "CDVRAT5PUH4UZXECCJXHYVIX57FN2GDX7554WCIJPUD2BB5QL2KLUIUM";
 
 export const UNIT = 10_000_000n;
