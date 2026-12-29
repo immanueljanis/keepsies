@@ -11,7 +11,7 @@ import { Status } from "@/components/ui/status";
 import { TestTag, Wordmark } from "@/components/ui/wordmark";
 import { units, usd } from "@/lib/format";
 import { cn, place } from "@/lib/utils";
-import { BondsButton } from "./bonds-button";
+import { GiftButton } from "./gift-button";
 import { TabBar } from "./tab-bar";
 
 export interface AssetRow {
@@ -35,7 +35,7 @@ interface Props {
   debt: number;
   level: keyof typeof LEVELS;
   problem?: string | null;
-  bonds?: { busy: boolean; get: () => void } | null;
+  gift?: { busy: boolean; get: () => void } | null;
   /** What happened lately. */
   diary?: React.ReactNode;
   privacy?: { hidden: boolean; toggle: () => void };
@@ -71,7 +71,8 @@ function Amount({ value, hidden }: { value: number; hidden: boolean }) {
 /** The one thing to know, as a sentence. */
 function Sentence({ spend, assets, hidden }: { spend: number; assets: AssetRow[]; hidden: boolean }) {
   const held = assets.filter(({ total }) => total > 0);
-  const kept = held.length === 1 ? `${units(held[0].total)} ${held[0].code}` : list(held.map(({ code }) => code));
+  const names = held.length > 3 ? [held[0].code, `${held.length - 1} more`] : held.map(({ code }) => code);
+  const kept = held.length === 1 ? `${units(held[0].total)} ${held[0].code}` : list(names);
   return (
     <h1 className="come-in text-[2.5rem] leading-[1.04] font-medium tracking-[-0.055em] @3xl:text-5xl @3xl:leading-[1.04] @5xl:text-[4rem]">
       You can spend <Amount value={spend} hidden={hidden} />
@@ -87,7 +88,7 @@ function Sentence({ spend, assets, hidden }: { spend: number; assets: AssetRow[]
   );
 }
 
-export function HomeView({ spend, assets, debt, level, problem, bonds, diary, privacy, account }: Props) {
+export function HomeView({ spend, assets, debt, level, problem, gift, diary, privacy, account }: Props) {
   const hidden = privacy?.hidden ?? false;
   const total = assets.reduce((sum, { value }) => sum + value, 0);
   return (
@@ -159,9 +160,9 @@ export function HomeView({ spend, assets, debt, level, problem, bonds, diary, pr
         <p style={place(4 + assets.length)} className="come-in flex justify-between pt-4 text-lg font-medium">
           Total <span className="tabular-nums">{usd(total)}</span>
         </p>
-        {bonds && (
+        {gift && (
           <div style={place(5 + assets.length)} className="come-in">
-            <BondsButton busy={bonds.busy} onClick={bonds.get} />
+            <GiftButton busy={gift.busy} onClick={gift.get} />
           </div>
         )}
       </section>
