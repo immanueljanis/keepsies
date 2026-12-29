@@ -5,10 +5,10 @@ import { prepareWallet, type Signer } from "@keepsies/core/chain.ts";
 import { TOKENS, UNIT } from "@keepsies/core/config.ts";
 import { toNumber } from "@keepsies/core/money.ts";
 import { available, lockFor, safety, spendable, valueOf } from "@keepsies/core/position.ts";
-import { Account } from "@/components/app/account";
 import { HomeHeader, HomeView } from "@/components/app/home-view";
 import { Diary } from "@/components/app/diary";
 import { Loading } from "@/components/app/loading";
+import { useOwner } from "@/components/app/owner";
 import { TabBar } from "@/components/app/tab-bar";
 import { TryPay } from "@/components/app/try-pay";
 import { Notice } from "@/components/ui/notice";
@@ -24,7 +24,7 @@ const HIDDEN = "keepsies.hide-amounts";
 const FEW = 3;
 
 export function Home() {
-  return <WalletGate header={<HomeHeader />}>{(signer) => <Overview signer={signer} />}</WalletGate>;
+  return <WalletGate centered header={<HomeHeader />}>{(signer) => <Overview signer={signer} />}</WalletGate>;
 }
 
 function Overview({ signer }: { signer: Signer }) {
@@ -32,6 +32,7 @@ function Overview({ signer }: { signer: Signer }) {
   const { busy, error: failure, run } = useAction();
   const hidden = useStored(HIDDEN) === "yes";
   const history = useHistory(signer);
+  const owner = useOwner("buyer");
   const [open, setOpen] = useState(false);
   if (!wallet) {
     const shell = { header: <HomeHeader />, footer: <TabBar active="/home" /> };
@@ -73,7 +74,7 @@ function Overview({ signer }: { signer: Signer }) {
       problem={failure ?? error}
       gift={missesAssets ? { busy: busy !== null, get: getGift } : null}
       privacy={{ hidden, toggle: () => store(HIDDEN, hidden ? null : "yes") }}
-      account={{ open, toggle: () => setOpen(!open), sheet: <Account address={signer.address} /> }}
+      account={{ open, toggle: () => setOpen(!open), sheet: owner?.menu() }}
     />
   );
 }

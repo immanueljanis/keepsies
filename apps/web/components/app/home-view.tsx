@@ -45,13 +45,15 @@ interface Props {
 export function HomeHeader({ onAccount }: { onAccount?: () => void }) {
   return (
     <div className="flex flex-1 items-center @3xl:hidden">
-      <Wordmark className="mr-2.5 ml-1" />
-      <TestTag />
-      {onAccount && (
-        <button type="button" aria-label="Account" onClick={onAccount} className={`${iconButton} ml-auto`}>
-          <UserRound aria-hidden />
-        </button>
-      )}
+      <Wordmark />
+      <div className="ml-auto flex min-h-12 items-center gap-2.5">
+        <TestTag />
+        {onAccount && (
+          <button type="button" aria-label="Account" onClick={onAccount} className={iconButton}>
+            <UserRound aria-hidden />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -105,11 +107,11 @@ export function HomeView({ spend, assets, debt, level, problem, gift, diary, pri
           <section className="shrink-0 pt-4 pb-3 @3xl:pt-0 @3xl:pb-6">
             <Sentence spend={spend} assets={assets} hidden={hidden} />
             <div className="come-in mt-7 flex gap-2 [--at:2] @3xl:mt-8">
-              <ButtonLink href="/scan" size="md" className="flex-1 @3xl:flex-none @3xl:px-7">
+              <ButtonLink href="/scan" size="md" className="flex-1 @max-[23.5rem]:px-3 @3xl:flex-none @3xl:px-7 @max-[23.5rem]:[&_svg]:hidden">
                 <ScanLine aria-hidden />
                 Scan to pay
               </ButtonLink>
-              <ButtonLink href="/cash-out" size="md" variant="secondary" className="flex-1 @3xl:flex-none @3xl:px-7">
+              <ButtonLink href="/cash-out" size="md" variant="secondary" className="flex-1 @max-[23.5rem]:px-3 @3xl:flex-none @3xl:px-7 @max-[23.5rem]:[&_svg]:hidden">
                 <Banknote aria-hidden />
                 Cash out
               </ButtonLink>
@@ -145,7 +147,7 @@ export function HomeView({ spend, assets, debt, level, problem, gift, diary, pri
         <h2 className="come-in flex min-h-11 items-center text-2xl font-medium tracking-tighter [--at:3] max-@3xl:mt-3">What you keep</h2>
         <ul>
           {assets.map(({ id, code, name, total, locked, value }, i) => (
-            <li key={id} style={place(4 + i)} className="come-in flex items-center gap-3.5 border-b border-border-default py-4 text-base">
+            <li key={id} style={place(4 + i)} className="come-in flex items-center gap-3.5 border-b border-border-default py-3 text-base">
               <AssetMark code={code} />
               <span className="min-w-0 flex-1">
                 <b className="block font-medium">{code}</b>
