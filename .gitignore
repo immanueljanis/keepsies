@@ -11,3 +11,5 @@ docs/
 .claude/
 .playwright-mcp/
 test_snapshots/
+.dev.vars*
+.wrangler/
