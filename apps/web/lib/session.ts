@@ -33,7 +33,7 @@ export async function createTestWallet(role: Role): Promise<string> {
 export const forgetTestWallet = (role: Role) => store(testKey(role), null);
 
 export async function requestTestTokens(address: string, kind: "bonds" | "dollars"): Promise<{ asset: string; amount: string }[]> {
-  const answer = await callApi<{ sent: { asset: string; amount: string }[] }>("/api/test-tokens", postJson({ address, kind }), "Test tokens are not available right now.");
+  const answer = await callApi<{ sent: { asset: string; amount: string }[] }>("/api/test-tokens", postJson({ address, kind }), "Test tokens did not arrive. Try again.");
   return answer.sent;
 }
 

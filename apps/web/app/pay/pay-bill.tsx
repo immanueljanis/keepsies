@@ -1,35 +1,49 @@
 "use client";
 
-import { useState, type SubmitEvent } from "react";
-import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import type { NamedBill } from "@keepsies/core/bill.ts";
-import { KeepsiesError, pay, type Signer } from "@keepsies/core/chain.ts";
-import { dollars, shortAddress, units } from "@keepsies/core/money.ts";
-import { keepOptions, spendable, type KeepOption, type Wallet } from "@keepsies/core/position.ts";
-import { Problem } from "@/components/problem";
+import { KeepsiesError, pay, type Receipt, type Signer } from "@keepsies/core/chain.ts";
+import { dollars, shortAddress, toNumber } from "@keepsies/core/money.ts";
+import { keepOptions, spendable, type Wallet } from "@keepsies/core/position.ts";
+import { Loading } from "@/components/app/loading";
+import { PaidView } from "@/components/app/paid-view";
+import { BillSummary, PayView } from "@/components/app/pay-view";
+import { TopBar } from "@/components/app/top-bar";
+import { TransactionLink } from "@/components/transaction-link";
+import { ButtonLink } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { Screen } from "@/components/ui/screen";
+import { celebrate } from "@/components/ui/toaster";
 import { WalletGate } from "@/components/wallet-gate";
 import { useReceipt } from "@/lib/receipt";
+import { assetChoices, loanTerms } from "@/lib/screens";
 import { useAction, useWallet } from "@/lib/session";
-import { Paid } from "./paid";
+
+const ALREADY_PAID = 2002;
+const header = <TopBar title="Pay" back="/scan" />;
+const shopOf = (bill: NamedBill) => bill.shop || shortAddress(bill.payee);
+const noteOf = (bill: NamedBill) => [bill.note, bill.shop && shortAddress(bill.payee)].filter(Boolean).join(", ") || "Stellar wallet";
+const summaryOf = (bill: NamedBill) => <BillSummary shop={shopOf(bill)} note={noteOf(bill)} amount={toNumber(bill.amount)} />;
 
 export function PayBill({ bill }: { bill: NamedBill }) {
   return (
-    <>
-      <h2>{dollars(bill.amount)}</h2>
-      <p>
-        To {bill.shop || "a shop"} ({shortAddress(bill.payee)})
-      </p>
-      <p>{bill.note}</p>
-      <WalletGate>
-        {(signer) =>
-          signer.address === bill.payee ? (
-            <p role="alert">This is your own address. Scan the code of the shop.</p>
-          ) : (
-            <PayWith key={bill.order} signer={signer} bill={bill} />
-          )
-        }
-      </WalletGate>
-    </>
+    <WalletGate header={header} intro={summaryOf(bill)}>
+      {(signer) =>
+        signer.address === bill.payee ? (
+          <Stopped title="This is your own address. Scan the code of the shop." />
+        ) : (
+          <PayWith key={bill.order} signer={signer} bill={bill} />
+        )
+      }
+    </WalletGate>
+  );
+}
+
+function Stopped({ title, footer, lead }: { title: string; footer?: ReactNode; lead?: ReactNode }) {
+  return (
+    <Screen header={header} lead={lead} footer={footer ?? <ButtonLink href="/scan" block>Scan again</ButtonLink>}>
+      <Notice title={title} />
+    </Screen>
   );
 }
 
@@ -37,22 +51,44 @@ function PayWith({ signer, bill }: { signer: Signer; bill: NamedBill }) {
   const { checked, receipt, error } = useReceipt(bill);
   const [hash, setHash] = useState<string | null>(null);
   const { wallet, error: walletError } = useWallet(signer.address);
-  const mine = receipt?.buyer === signer.address;
+  const problem = error ?? walletError;
+
+  if (receipt && receipt.buyer !== signer.address) {
+    return <Stopped title="Someone already paid this bill. Ask the shop for a new QR code." lead={summaryOf(bill)} />;
+  }
+  if (receipt && wallet) return <Paid bill={bill} receipt={receipt} wallet={wallet} hash={hash} />;
+  if (hash || receipt) {
+    return (
+      <Screen header={header} footer={hash && <TransactionLink hash={hash} className="self-center" />} lead={summaryOf(bill)}>
+        <p role="status" className="text-center text-lg font-medium">
+          Paid. Getting the receipt
+        </p>
+      </Screen>
+    );
+  }
+  if (checked && wallet) return <Choose signer={signer} bill={bill} wallet={wallet} onPaid={setHash} />;
+  return problem ? (
+    <Screen header={header} lead={summaryOf(bill)}>
+      <Notice title={problem} />
+    </Screen>
+  ) : (
+    <Loading header={header} label="Checking the bill and your wallet" />
+  );
+}
+
+function Paid({ bill, receipt, wallet, hash }: { bill: NamedBill; receipt: Receipt; wallet: Wallet; hash: string | null }) {
+  const kept = wallet.kept.find(({ contract }) => contract === receipt.kept);
   return (
-    <>
-      <div role="status">
-        {receipt && mine && <Paid receipt={receipt} hash={hash} />}
-        {!receipt && hash && <p>Paid. Getting the receipt…</p>}
-      </div>
-      {receipt && !mine && <p role="alert">Someone already paid this bill. Ask the shop for a new QR code.</p>}
-      {!receipt && !hash && checked && wallet && <Choose signer={signer} bill={bill} wallet={wallet} onPaid={setHash} />}
-      {!receipt && !hash && !(checked && wallet) && (
-        <>
-          <p>Checking the bill and your wallet…</p>
-          <Problem text={error ?? walletError} />
-        </>
-      )}
-    </>
+    <PaidView
+      kind="pay"
+      to={shopOf(bill)}
+      note={bill.note}
+      amount={toNumber(receipt.amount)}
+      code={kept?.code ?? "asset"}
+      locked={toNumber(receipt.locked, kept?.decimals)}
+      at={Number(receipt.paid_at) * 1000}
+      hash={hash}
+    />
   );
 }
 
@@ -60,59 +96,53 @@ function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedB
   const { busy, error, run } = useAction();
   const options = keepOptions(wallet, bill.amount);
   const [chosen, setChosen] = useState(() => options.find(({ enough }) => enough)?.asset.contract);
-  const option = options.find(({ asset }) => asset.contract === chosen);
+  const [open, setOpen] = useState(false);
+  const option = options.find(({ asset, enough }) => asset.contract === chosen && enough);
+
   if (!busy && !options.some(({ enough }) => enough)) {
     return (
-      <>
-        <Problem text={error} />
-        <p role="alert">You cannot pay this bill with what you have. The most you can spend now is {dollars(spendable(wallet))}.</p>
-        <p>
-          <Link href="/home">Home</Link> <Link href="/repay">Repay</Link>
-        </p>
-      </>
+      <Stopped
+        title={error ?? `This is more than you can spend. The most you can spend now is ${dollars(spendable(wallet))}.`}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <ButtonLink href="/home" variant="secondary">Home</ButtonLink>
+            <ButtonLink href="/repay">Repay</ButtonLink>
+          </div>
+        }
+        lead={summaryOf(bill)}
+      />
     );
   }
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!option) return;
-    run("pay", async () => {
-      const hash = await pay(signer, bill, option.asset.contract, option.lock).catch((reason) => {
-        if (reason instanceof KeepsiesError && reason.code === 2002) return null;
-        throw reason;
-      });
-      if (hash) onPaid(hash);
-    });
-  };
-  return (
-    <form onSubmit={submit}>
-      <fieldset disabled={busy !== null}>
-        <legend>What do you want to keep?</legend>
-        {options.map((each) => (
-          <Option key={each.asset.contract} option={each} checked={each.asset.contract === chosen} onChoose={() => setChosen(each.asset.contract)} />
-        ))}
-      </fieldset>
-      {option && (
-        <p>
-          This is a loan. You owe {dollars(bill.amount)} and {(wallet.interest * 100).toFixed(2)}% interest a year. If prices fall {Math.floor(option.fall * 100)}%,
-          the pool can sell what you locked.
-        </p>
-      )}
-      <button type="submit" disabled={busy !== null || !option?.enough}>
-        {busy ? "Paying…" : `Pay ${dollars(bill.amount)}`}
-      </button>
-      <Problem text={error} />
-    </form>
-  );
-}
 
-function Option({ option, checked, onChoose }: { option: KeepOption; checked: boolean; onChoose: () => void }) {
-  const { asset, lock, value, available, enough } = option;
+  const confirm = () =>
+    run("pay", async () => {
+      if (!option) return;
+      try {
+        const hash = await pay(signer, bill, option.asset.contract, option.lock);
+        onPaid(hash);
+        celebrate(`${shopOf(bill)} got ${dollars(bill.amount)}`, `Your ${option.asset.code} is still yours`);
+      } catch (reason) {
+        // An earlier try went through after all. The receipt will say who paid.
+        if (reason instanceof KeepsiesError && reason.code === ALREADY_PAID) return;
+        setOpen(false);
+        throw reason;
+      }
+    });
+
   return (
-    <p>
-      <label>
-        <input type="radio" name="keep" value={asset.contract} checked={checked} disabled={!enough} onChange={onChoose} /> {asset.code}: locks{" "}
-        {units(lock, asset.decimals)} ({dollars(value)}). {enough ? "" : "Not enough. "}You have {units(available, asset.decimals)}.
-      </label>
-    </p>
+    <PayView
+      shop={shopOf(bill)}
+      note={noteOf(bill)}
+      amount={toNumber(bill.amount)}
+      choices={assetChoices(options)}
+      chosen={option?.asset.contract}
+      terms={option ? loanTerms(wallet, option, bill.amount) : null}
+      open={open}
+      busy={busy && "Paying"}
+      problem={error}
+      onChoose={setChosen}
+      onOpen={(next) => !busy && setOpen(next)}
+      onPay={confirm}
+    />
   );
 }

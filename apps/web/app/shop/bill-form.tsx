@@ -1,58 +1,44 @@
 "use client";
 
-import type { SubmitEvent } from "react";
-import Link from "next/link";
+import { useState, type SubmitEvent } from "react";
+import { NotebookPen } from "lucide-react";
 import { MAX_TEXT, newOrder } from "@keepsies/core/bill.ts";
-import { KeepsiesError } from "@keepsies/core/chain.ts";
-import { dollars, parseDollars, shortAddress } from "@keepsies/core/money.ts";
-import { Problem } from "@/components/problem";
-import { useAction, useDollars, useSigner } from "@/lib/session";
-import { saveOpenBill, saveShop, type Shop } from "@/lib/shop";
+import { parseDollars } from "@keepsies/core/money.ts";
+import { PANEL } from "@/components/shop/shop-shell";
+import { AmountInput } from "@/components/ui/amount-input";
+import { Button } from "@/components/ui/button";
+import { saveOpenBill, type Shop } from "@/lib/shop";
+import { cn } from "@/lib/utils";
 
 export function BillForm({ shop }: { shop: Shop }) {
-  const wallet = useSigner("shop");
-  const { error, run } = useAction();
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  const amount = parseDollars(text);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    run("bill", async () => {
-      const amount = parseDollars(String(form.get("amount") ?? ""));
-      if (amount === null) throw new KeepsiesError("Type an amount in dollars, such as 5 or 5.25.", null);
-      saveOpenBill({ payee: shop.address, amount, order: newOrder(), shop: shop.name, note: String(form.get("note") ?? "").trim() });
-    });
+    if (amount !== null) saveOpenBill({ payee: shop.address, amount, order: newOrder(), shop: shop.name, note: note.trim() });
   };
   return (
-    <>
-      <p>
-        {shop.name}, paid to {shortAddress(shop.address)}{" "}
-        <button type="button" onClick={() => saveShop(null)}>
-          Change
-        </button>
-      </p>
-      {wallet && <Money label={wallet.address === shop.address ? "Balance" : "Old Keepsies wallet"} address={wallet.address} />}
-      <form onSubmit={submit}>
-        <p>
-          <label htmlFor="amount">Amount in dollars</label>
-          <br />
-          <input id="amount" name="amount" required inputMode="decimal" autoComplete="off" />
-        </p>
-        <p>
-          <label htmlFor="note">Note</label>
-          <br />
-          <input id="note" name="note" maxLength={MAX_TEXT} autoComplete="off" />
-        </p>
-        <button type="submit">Show the QR code</button>
-        <Problem text={error} />
-      </form>
-    </>
-  );
-}
-
-function Money({ label, address }: { label: string; address: string }) {
-  const { balance } = useDollars(address);
-  return (
-    <p>
-      {label}: {balance === null ? "…" : dollars(balance)} <Link href="/shop/sales">Sales and withdraw</Link>
-    </p>
+    <form onSubmit={submit} className={cn("well justify-between gap-8", PANEL)}>
+      <h1 className="text-center text-xl font-medium tracking-tight">New bill</h1>
+      <AmountInput id="amount" label="Amount in dollars" value={text} onChange={setText} className="figure-xl" />
+      <div className="flex flex-col gap-2.5">
+        <label className="flex min-h-16 items-center gap-3 rounded-full bg-surface-raised px-6">
+          <NotebookPen aria-hidden className="size-5 shrink-0 text-text-secondary" />
+          <span className="sr-only">What is it for?</span>
+          <input
+            value={note}
+            maxLength={MAX_TEXT}
+            autoComplete="off"
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="What is it for?"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-text-muted"
+          />
+        </label>
+        <Button type="submit" block disabled={amount === null} className="min-h-16">
+          Show QR code
+        </Button>
+      </div>
+    </form>
   );
 }

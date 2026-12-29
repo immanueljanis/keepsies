@@ -1,29 +1,49 @@
 "use client";
 
-import type { Signer } from "@keepsies/core/chain.ts";
-import { useHistory } from "@/lib/history";
+import type { HistoryItem } from "@keepsies/core/history.ts";
+import { HistoryRow } from "@/components/history-row";
+import { Button } from "@/components/ui/button";
+import { dayName } from "@/lib/format";
+import type { useHistory } from "@/lib/history";
 import { useAction } from "@/lib/session";
-import { HistoryLine } from "./history-line";
-import { Problem } from "./problem";
 
-export function HistoryList({ signer, empty }: { signer: Signer; empty: string }) {
-  const { items, loaded, error, more } = useHistory(signer);
+interface Props {
+  items: HistoryItem[];
+  more?: ReturnType<typeof useHistory>["more"];
+  /** Sits at the end of the first day's title. */
+  action?: React.ReactNode;
+  chosen?: string;
+  /** Leave out where there is nothing to compare, such as a shop's sales. */
+  onChoose?: (id: string) => void;
+}
+
+/** Everything that happened, day by day. */
+export function HistoryList({ items, more, action, chosen, onChoose }: Props) {
   const { busy, run } = useAction();
+  const days = [...new Set(items.map(({ at }) => dayName(at)))];
   return (
-    <>
-      {!loaded && !error && <p>Loading…</p>}
-      {loaded && items.length === 0 && <p>{empty}</p>}
-      <ul>
-        {items.map((item) => (
-          <HistoryLine key={item.id} item={item} />
-        ))}
-      </ul>
+    <div className="flex flex-col gap-7">
+      {days.map((day, i) => (
+        <section key={day}>
+          <div className="come-in flex min-h-11 items-center justify-between">
+            <h2 className="text-2xl font-medium tracking-tighter">{day}</h2>
+            {i === 0 && action}
+          </div>
+          <ul className="mt-1.5">
+            {items.map(
+              (item, at) =>
+                dayName(item.at) === day && (
+                  <HistoryRow key={item.id} item={item} at={Math.min(1 + at, 8)} chosen={chosen === item.id} onChoose={onChoose} />
+                ),
+            )}
+          </ul>
+        </section>
+      ))}
       {more && (
-        <button type="button" disabled={busy !== null} onClick={() => run("more", more)}>
-          {busy ? "Loading…" : "Show more"}
-        </button>
+        <Button variant="secondary" size="sm" className="shrink-0" busy={busy && "Loading"} onClick={() => run("more", more)}>
+          Show more
+        </Button>
       )}
-      <Problem text={error} />
-    </>
+    </div>
   );
 }

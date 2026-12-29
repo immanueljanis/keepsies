@@ -1,104 +1,13 @@
-"use client";
+import type { Metadata } from "next";
+import { AppFrame } from "@/components/app/app-frame";
+import { Home } from "./home";
 
-import Link from "next/link";
-import type { Signer } from "@keepsies/core/chain.ts";
-import { TOKENS } from "@keepsies/core/config.ts";
-import { dollars, units } from "@keepsies/core/money.ts";
-import { safety, spendable, valueOf, type Wallet } from "@keepsies/core/position.ts";
-import { HistoryLine } from "@/components/history-line";
-import { Problem } from "@/components/problem";
-import { WalletGate } from "@/components/wallet-gate";
-import { useHistory } from "@/lib/history";
-import { requestTestTokens, useAction, useWallet } from "@/lib/session";
-
-const LATEST = 3;
-const TEST_BONDS: string[] = [TOKENS.CETES.contract, TOKENS.TESOURO.contract];
-const SAFETY = { safe: "Safe", watch: "Keep an eye on it", risk: "At risk. Repay soon" };
+export const metadata: Metadata = { title: "Home" };
 
 export default function HomePage() {
   return (
-    <main>
-      <h1>Home</h1>
-      <WalletGate>{(signer) => <Overview signer={signer} />}</WalletGate>
-    </main>
-  );
-}
-
-function Overview({ signer }: { signer: Signer }) {
-  const { wallet, error, refresh } = useWallet(signer.address);
-  const { busy, error: failure, run } = useAction();
-  if (!wallet) return error ? <Problem text={error} /> : <p>Loading your wallet…</p>;
-  const getBonds = () =>
-    run("bonds", async () => {
-      await requestTestTokens(signer.address, "bonds");
-      await refresh();
-    });
-  return (
-    <>
-      <Problem text={error} />
-      <h2>You can spend {dollars(spendable(wallet))}</h2>
-      <p>
-        <Link href="/scan">Scan to pay</Link>
-      </p>
-      <Owed wallet={wallet} />
-      <Kept wallet={wallet} />
-      {wallet.kept.some(({ contract, free, saved }) => TEST_BONDS.includes(contract) && free + saved === 0n) && (
-        <button type="button" disabled={busy !== null} onClick={getBonds}>
-          {busy ? "Sending test bonds…" : "Get free test bonds"}
-        </button>
-      )}
-      <Problem text={failure} />
-      <Latest signer={signer} />
-    </>
-  );
-}
-
-function Owed({ wallet }: { wallet: Wallet }) {
-  if (wallet.debt === 0n) return <p>You owe nothing.</p>;
-  const { level, fall } = safety(wallet);
-  return (
-    <section>
-      <h2>You owe {dollars(wallet.debt)}</h2>
-      <p>
-        {SAFETY[level]}. Prices can fall {Math.floor(fall * 100)}% before the pool can sell what you locked.
-      </p>
-      <p>
-        <Link href="/repay">Repay</Link>
-      </p>
-    </section>
-  );
-}
-
-function Kept({ wallet }: { wallet: Wallet }) {
-  return (
-    <section>
-      <h2>What you keep</h2>
-      <ul>
-        {wallet.kept.map((asset) => (
-          <li key={asset.contract}>
-            {asset.code}: {units(asset.free, asset.decimals)} free, {units(asset.saved, asset.decimals)} locked, worth{" "}
-            {dollars(valueOf(asset, asset.free + asset.saved))}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Latest({ signer }: { signer: Signer }) {
-  const { items, error } = useHistory(signer);
-  if (items.length === 0) return <Problem text={error} />;
-  return (
-    <section>
-      <h2>Latest Keepsies</h2>
-      <ul>
-        {items.slice(0, LATEST).map((item) => (
-          <HistoryLine key={item.id} item={item} />
-        ))}
-      </ul>
-      <p>
-        <Link href="/keepsies">See all</Link>
-      </p>
-    </section>
+    <AppFrame>
+      <Home />
+    </AppFrame>
   );
 }

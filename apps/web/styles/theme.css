@@ -1,0 +1,59 @@
+/* Layer 2, the Monklabs vocabulary. Same names in every repo, values from brand.css. */
+@theme {
+  --color-surface-base: var(--brand-surface);
+  --color-surface-raised: var(--brand-raised);
+  --color-surface-overlay: var(--brand-raised);
+  --color-surface-sunken: var(--brand-sunken);
+  --color-text-primary: var(--brand-ink);
+  --color-text-secondary: var(--brand-ink-secondary);
+  --color-text-muted: var(--brand-ink-muted);
+  --color-text-inverse: var(--brand-on-accent);
+  --color-border-default: var(--brand-line);
+  --color-border-strong: var(--brand-line-strong);
+  --color-border-subtle: var(--brand-line);
+  --color-accent: var(--brand-accent);
+  --color-accent-hover: var(--brand-accent-hover);
+  --color-accent-fg: var(--brand-on-accent);
+  --color-status-positive: var(--brand-positive);
+  --color-status-negative: var(--brand-negative);
+  --color-status-warning: var(--brand-warning);
+  --color-status-info: var(--brand-info);
+
+  /* Keepsies only: the camera, and the blues. */
+  --color-lens: var(--brand-lens);
+  --color-blue: var(--brand-blue);
+  --color-blue-deep: var(--brand-blue-deep);
+  --color-blue-mid: var(--brand-blue-mid);
+  --color-blue-light: var(--brand-blue-light);
+
+  --font-sans: var(--font-geist-sans), "Helvetica Neue", Arial, sans-serif;
+
+  /* Geist scale: 12 14 16 18 20 24 28 32 36 40, nothing in between. */
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 2.25rem;
+  --text-5xl--line-height: 1.05;
+  --text-6xl: 2.5rem;
+  --text-6xl--line-height: 1.05;
+
+  --spacing-phone: 24.375rem;
+  --spacing-phone-tall: 52.75rem;
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop: pop 420ms var(--ease-soft);
+  --animate-fill: fill 700ms var(--ease-soft) backwards;
+  --animate-rise: rise 420ms var(--ease-soft);
+  /* As long as SHOWN_MS in toaster.tsx. */
+  --animate-toast: toast 7s var(--ease-soft) both;
+  @keyframes toast {
+    from { opacity: 0; transform: translateY(-5rem) scale(0.92); }
+    7%, 95% { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(-2rem) scale(0.96); }
+  }
+
+  @keyframes pop { from { transform: scale(0.7); opacity: 0; } }
+  @keyframes fill { from { transform: scaleY(0); } }
+  @keyframes rise { from { transform: translateY(0.75rem); opacity: 0; } }
+}
