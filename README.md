@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="apps/web/public/icon.svg" width="96" alt="Keepsies logo">
+
 # Keepsies
 
 **Spend dollars. Keep what's yours.**
