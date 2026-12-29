@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ArrowRight, Lock, LockOpen, ScanLine, Store } from "lucide-react";
 import { StellarIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
+import { CoinStack } from "@/components/ui/coin-stack";
 import { useVisibleFrame } from "@/lib/use-visible-frame";
 import { calm, clamp, damp, mix, rest, smooth } from "@/lib/motion";
 import { units } from "@/lib/format";
@@ -221,9 +222,10 @@ export function Story() {
               <span className="chip" style={order(4)}>what&rsquo;s yours.</span>
             </span>
           </h1>
-          <p className="enter mt-5 text-lg text-text-secondary" style={order(5)}>
-            Pay against what you hold. Test money for now.
-          </p>
+          <div className="enter mt-5 flex items-center gap-x-4 gap-y-3 text-lg text-text-secondary max-md:flex-col" style={order(5)}>
+            <CoinStack />
+            <p>Pay against what you hold. Test money for now.</p>
+          </div>
           <div className="enter pointer-events-auto mt-6 flex gap-2" style={order(6)}>
             <ButtonLink href="/home" size="md">
               Try with test money

@@ -18,7 +18,7 @@ export function AssetMark({ code, className }: { code: string; className?: strin
       )}
     >
       {code === "XLM" ? (
-        <StellarIcon className="size-6" />
+        <StellarIcon className="size-[55%]" />
       ) : LOGOS.has(code) ? (
         <Image src={`/assets/${code.toLowerCase()}.png`} alt="" width={88} height={88} loading="eager" unoptimized className="size-full object-cover" />
       ) : (

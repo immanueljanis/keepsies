@@ -3,7 +3,8 @@ import { valueOf, type KeepOption, type Wallet } from "@keepsies/core/position.t
 import type { AssetRow } from "@/components/app/home-view";
 import type { AssetChoice } from "@/components/ui/asset-picker";
 
-const NAMES: Record<string, string> = {
+/** Every asset that Keepsies takes, in the order that the pages show them. */
+export const ASSET_NAMES: Record<string, string> = {
   XLM: "Stellar lumens",
   CETES: "Mexican bond",
   TESOURO: "Brazilian bond",
@@ -18,7 +19,7 @@ export const assetRows = (wallet: Wallet): AssetRow[] =>
   wallet.kept.map((asset) => ({
     id: asset.contract,
     code: asset.code,
-    name: NAMES[asset.code] ?? "Asset",
+    name: ASSET_NAMES[asset.code] ?? "Asset",
     total: toNumber(asset.free + asset.saved, asset.decimals),
     locked: toNumber(asset.saved, asset.decimals),
     value: toNumber(valueOf(asset, asset.free + asset.saved)),

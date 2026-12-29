@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUp } from "lucide-react";
 import { StellarIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
+import { CoinStack } from "@/components/ui/coin-stack";
 import { SITE } from "@/lib/site";
 import { useVisibleFrame } from "@/lib/use-visible-frame";
 import { calm, clamp } from "@/lib/motion";
@@ -87,7 +88,9 @@ export function Closing() {
           </div>
           <div>
             <dt className="text-sm text-accent-fg/80">You lock</dt>
-            <dd className="mt-2 text-lg font-medium">XLM, bonds, euros, BTC or ETH</dd>
+            <dd className="mt-1.5">
+              <CoinStack className="*:ring-blue-deep" />
+            </dd>
           </div>
           <div>
             <dt className="text-sm text-accent-fg/80">Shops get</dt>
