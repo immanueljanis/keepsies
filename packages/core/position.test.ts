@@ -36,8 +36,11 @@ test("an asset with other decimals locks the same value", () => {
   assert(allows(wallet(), valueOf(eighteen, b), 5n * UNIT));
 });
 
-test("five XLM stay free for network fees and other assets are fully free", () => {
-  assert.equal(available(xlm()), 1_000n * UNIT);
+test("the XLM that Stellar holds back for all tokens stays free, with room for fees, and other assets are fully free", () => {
+  const heldBack = (BigInt(Object.keys(TOKENS).length - 1 + 2) * UNIT) / 2n;
+  const kept = 1_005n * UNIT - available(xlm());
+  assert.equal(kept, 7n * UNIT);
+  assert(kept >= heldBack + UNIT, `Stellar holds back ${heldBack}`);
   assert.equal(available(xlm({ free: UNIT })), 0n);
   assert.equal(available(asset({ free: UNIT })), UNIT);
   assert.equal(spendable(wallet({ kept: [xlm({ free: UNIT })] })), 0n);

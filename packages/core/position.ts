@@ -3,7 +3,8 @@ import { CENT } from "./money.ts";
 
 export const REPAY_MARGIN = UNIT / 100n;
 const LOCK_MARGIN_BPS = 10_300n;
-const XLM_RESERVE = 5n * UNIT;
+/** XLM that a wallet never locks. Stellar holds back 0.5 XLM for each token a wallet can receive, 5 XLM with all of them, and the rest pays fees. */
+const XLM_RESERVE = 7n * UNIT;
 const RATE_UNIT = 10_000_000;
 const HIGH_USE = 0.95;
 const SAFE_FALL = 0.6;
