@@ -2,14 +2,13 @@ import Image from "next/image";
 import { StellarIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
-/** Published by the issuer, Etherfuse, in the stellar.toml of etherfuse.com. */
-const LOGOS: Record<string, string> = { CETES: "/assets/cetes.png", TESOURO: "/assets/tesouro.png" };
-
-/** The sign of an asset without a published logo. */
-const SIGNS: Record<string, string> = { BTC: "₿", ETH: "Ξ", EURC: "€", PYUSD: "P", USTRY: "US" };
+/**
+ * The assets with a picture in `public/assets`. The bonds (Etherfuse), EURC (Circle) and PYUSD (Paxos) use the logo that
+ * their issuer publishes in its stellar.toml. BTC and ETH come from the free set `spothq/cryptocurrency-icons` (CC0).
+ */
+const LOGOS = new Set(["CETES", "TESOURO", "USTRY", "EURC", "PYUSD", "BTC", "ETH"]);
 
 export function AssetMark({ code, className }: { code: string; className?: string }) {
-  const logo = LOGOS[code];
   return (
     <span
       aria-hidden
@@ -20,10 +19,10 @@ export function AssetMark({ code, className }: { code: string; className?: strin
     >
       {code === "XLM" ? (
         <StellarIcon className="size-6" />
-      ) : logo ? (
-        <Image src={logo} alt="" width={88} height={88} loading="eager" unoptimized className="size-full object-cover" />
+      ) : LOGOS.has(code) ? (
+        <Image src={`/assets/${code.toLowerCase()}.png`} alt="" width={88} height={88} loading="eager" unoptimized className="size-full object-cover" />
       ) : (
-        (SIGNS[code] ?? code[0])
+        code[0]
       )}
     </span>
   );
