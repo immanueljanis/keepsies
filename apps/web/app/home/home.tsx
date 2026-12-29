@@ -50,7 +50,7 @@ function Overview({ signer }: { signer: Signer }) {
       await requestTestTokens(signer.address, "assets");
       await refresh();
     });
-  const missesAssets = wallet.kept.some(({ contract, free, saved }) => contract !== TOKENS.XLM.contract && free + saved === 0n);
+  const hasTestAssets = wallet.kept.some(({ contract, free, saved }) => contract !== TOKENS.XLM.contract && free + saved > 0n);
   const [asset] = wallet.kept.filter(({ canLock }) => canLock).sort((a, b) => Number(valueOf(b, available(b)) - valueOf(a, available(a))));
   return (
     <HomeView
@@ -72,7 +72,7 @@ function Overview({ signer }: { signer: Signer }) {
       debt={toNumber(wallet.debt)}
       level={safety(wallet).level}
       problem={failure ?? error}
-      gift={missesAssets ? { busy: busy !== null, get: getGift } : null}
+      gift={hasTestAssets ? null : { busy: busy !== null, get: getGift }}
       privacy={{ hidden, toggle: () => store(HIDDEN, hidden ? null : "yes") }}
       account={{ open, toggle: () => setOpen(!open), sheet: owner?.menu() }}
     />
