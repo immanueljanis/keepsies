@@ -13,6 +13,8 @@ type Props = {
   lead?: React.ReactNode;
   /** A broad lead that scrolls, with a narrow column that stays beside it. */
   wide?: boolean;
+  /** For a first step without a title: in a wide window it sits in the middle. */
+  centered?: boolean;
   children?: React.ReactNode;
   sheet?: React.ReactNode;
   sheetLabel?: string;
@@ -24,7 +26,7 @@ type Props = {
  * One screen: header, scrolling body, pinned footer, and an optional sheet.
  * It follows the width it is given, not the window, so the phones on the landing page stay phones.
  */
-export function Screen({ header, progress, footer, lead, wide = false, children, sheet, sheetLabel, open = false, onClose }: Props) {
+export function Screen({ header, progress, footer, lead, wide = false, centered = false, children, sheet, sheetLabel, open = false, onClose }: Props) {
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ export function Screen({ header, progress, footer, lead, wide = false, children,
             "flex min-h-0 flex-1 flex-col @3xl:mx-auto @3xl:w-full @3xl:flex-none @3xl:gap-y-4 @3xl:px-4 @3xl:pt-6 @3xl:pb-10",
             lead && "@3xl:grid @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @3xl:gap-x-6",
             wide && "@3xl:grid-cols-[minmax(0,1fr)_16rem] @3xl:gap-x-10 @5xl:grid-cols-[minmax(0,1fr)_19rem] @5xl:gap-x-16",
-            column,
+            centered ? "@3xl:my-auto @3xl:max-w-xl" : column,
           )}
         >
           <main className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-8", lead ? "@3xl:contents" : "@3xl:max-w-xl @3xl:overflow-visible @3xl:p-0")}>

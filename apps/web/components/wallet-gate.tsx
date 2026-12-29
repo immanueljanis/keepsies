@@ -14,10 +14,12 @@ interface Props {
   header: ReactNode;
   /** Shown above the wallet step, such as the bill that waits to be paid. */
   intro?: ReactNode;
+  /** For the first page of the app, which has no title. */
+  centered?: boolean;
   children: (signer: Signer) => ReactNode;
 }
 
-export function WalletGate({ header, intro, children }: Props) {
+export function WalletGate({ header, intro, centered, children }: Props) {
   const ready = useReady();
   const signer = useSigner("buyer");
   const { busy, error, run } = useAction();
@@ -27,6 +29,7 @@ export function WalletGate({ header, intro, children }: Props) {
     <Screen
       header={header}
       lead={intro}
+      centered={centered}
       footer={
         <Button block busy={busy && "Making your wallet"} onClick={() => run("wallet", async () => void (await createTestWallet("buyer")))}>
           Make a test wallet
