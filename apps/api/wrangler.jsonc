@@ -1,0 +1,10 @@
+{
+  "name": "keepsies-api",
+  "main": "gateway.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "ratelimits": [{ "name": "FLOOD", "namespace_id": "7301", "simple": { "limit": 600, "period": 60 } }]
+}
