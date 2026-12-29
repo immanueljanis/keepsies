@@ -4,12 +4,12 @@ import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { newOrder } from "../bill.ts";
 import { finishCashOut } from "../cashout.ts";
 import { KeepsiesError, canReceiveDollars, getReceipt, getWallet, pay, prepareWallet, repayAll, send, type Signer } from "../chain.ts";
-import { TOKENS, UNIT } from "../config.ts";
+import { TOKENS, UNIT, type TokenCode } from "../config.ts";
 import { lockFor, spendable, type Wallet } from "../position.ts";
 
 const signerOf = (key: Keypair): Signer => ({ address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) });
 const treasury = signerOf(Keypair.fromSecret(execFileSync("stellar", ["keys", "secret", "keepsies-treasury"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()));
-const [buyer, shop, person, anchor] = Array.from({ length: 4 }, () => signerOf(Keypair.random()));
+const [buyer, shop, person, anchor, collector, kiosk] = Array.from({ length: 6 }, () => signerOf(Keypair.random()));
 const rejects = async (run: () => Promise<unknown>, code: number) => {
   const error = await run().then(() => null, (reason) => reason);
   assert(error instanceof KeepsiesError, `expected code ${code}, got ${error}`);
@@ -21,6 +21,7 @@ const kept = (wallet: Wallet, code: string) => {
   return asset;
 };
 const { XLM, CETES, TESOURO } = TOKENS;
+const COLLECTION = { XLM: 100n, CETES: 300n, TESOURO: 40n, USTRY: 20n, EURC: 20n, PYUSD: 20n, BTC: 1n, ETH: 1n } satisfies Partial<Record<TokenCode, bigint>>;
 const started = Date.now();
 const log = (text: string) => console.log(`${((Date.now() - started) / 1000).toFixed(0).padStart(3)}s  ${text}`);
 
@@ -65,6 +66,29 @@ async function shopping() {
   log(`debt is 0 and ${Number(back[0]) / 1e7} CETES and ${Number(back[1]) / 1e7} TESOURO are back, tx ${repaid}`);
 }
 
+/** One wallet pays with every asset in turn, then repays once and has all of them back. */
+async function payingWithEverything() {
+  const codes = Object.keys(COLLECTION) as (keyof typeof COLLECTION)[];
+  const before = await getWallet(collector.address);
+  for (const code of codes) {
+    const bill = { payee: kiosk.address, amount: UNIT, order: newOrder() };
+    const wallet = await getWallet(collector.address);
+    const alone = { ...wallet, collateralValue: 0n, debtValue: 0n };
+    const lock = lockFor(alone, kept(wallet, code), bill.amount);
+    if (code === codes[0]) await rejects(() => pay(collector, bill, TOKENS[code].contract, lock / 2n), 2003);
+    const hash = await pay(collector, bill, TOKENS[code].contract, lock);
+    assert.equal((await getReceipt(bill))?.locked, lock);
+    log(`1 USDC against ${Number(lock) / 1e7} ${code}, tx ${hash}`);
+  }
+  assert.equal((await getWallet(kiosk.address)).dollars, BigInt(codes.length) * UNIT);
+  const repaid = await repayAll(collector);
+  const after = await getWallet(collector.address);
+  assert.equal(after.debt, 0n);
+  assert(after.kept.every(({ saved }) => saved === 0n));
+  for (const code of codes) assert(kept(after, code).free >= kept(before, code).free - (code === "XLM" ? 2n * UNIT : 10n), `${code} is not back`);
+  log(`all ${codes.length} assets are back after one repayment, tx ${repaid}`);
+}
+
 async function cashingOut() {
   const realFetch = globalThis.fetch;
   const transaction = { status: "pending_user_transfer_start", amount_in: "5.0000000", withdraw_anchor_account: anchor.address, withdraw_memo: Buffer.from(newOrder(), "hex").toString("base64"), withdraw_memo_type: "hash" };
@@ -82,14 +106,16 @@ async function cashingOut() {
 }
 
 assert.equal(await canReceiveDollars(shop.address), false);
-await Promise.all([buyer, shop, person, anchor].map(prepareWallet));
+await Promise.all([buyer, shop, person, anchor, collector, kiosk].map(prepareWallet));
 await prepareWallet(shop);
 assert.equal(await canReceiveDollars(shop.address), true);
 await send(treasury, [
   Operation.payment({ destination: buyer.address, asset: CETES.asset, amount: "300" }),
   Operation.payment({ destination: buyer.address, asset: TESOURO.asset, amount: "40" }),
   Operation.payment({ destination: person.address, asset: TOKENS.USDC.asset, amount: "20" }),
+  Operation.payment({ destination: collector.address, asset: TOKENS.USDC.asset, amount: "9" }),
+  ...Object.entries(COLLECTION).slice(1).map(([code, amount]) => Operation.payment({ destination: collector.address, asset: TOKENS[code as TokenCode].asset, amount: String(amount) })),
 ]);
-log("four new wallets are ready");
-await Promise.all([shopping(), cashingOut()]);
+log("six new wallets are ready");
+await Promise.all([shopping(), cashingOut(), payingWithEverything()]);
 process.exit(0);
