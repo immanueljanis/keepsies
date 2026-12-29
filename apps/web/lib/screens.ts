@@ -3,7 +3,16 @@ import { valueOf, type KeepOption, type Wallet } from "@keepsies/core/position.t
 import type { AssetRow } from "@/components/app/home-view";
 import type { AssetChoice } from "@/components/ui/asset-picker";
 
-const NAMES: Record<string, string> = { XLM: "Stellar lumens", CETES: "Mexican bond", TESOURO: "Brazilian bond" };
+const NAMES: Record<string, string> = {
+  XLM: "Stellar lumens",
+  CETES: "Mexican bond",
+  TESOURO: "Brazilian bond",
+  USTRY: "US bond",
+  EURC: "Digital euro",
+  PYUSD: "PayPal dollar",
+  BTC: "Bitcoin",
+  ETH: "Ether",
+};
 
 export const assetRows = (wallet: Wallet): AssetRow[] =>
   wallet.kept.map((asset) => ({
