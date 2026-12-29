@@ -1,7 +1,13 @@
+import { KeepsiesIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export function Wordmark({ className }: { className?: string }) {
-  return <span className={cn("text-2xl font-semibold tracking-tighter", className)}>Keepsies</span>;
+  return (
+    <span className={cn("inline-flex items-center gap-2 text-2xl font-semibold tracking-tighter", className)}>
+      <KeepsiesIcon className="size-7 shrink-0 text-status-positive" />
+      Keepsies
+    </span>
+  );
 }
 
 export function TestTag() {
