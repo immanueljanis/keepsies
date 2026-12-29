@@ -1,5 +1,5 @@
 /** The story the landing page tells. Prices and interest are read from the chain, in market.ts. */
-export type AssetCode = "XLM" | "CETES";
+export type AssetCode = "XLM" | "CETES" | "TESOURO" | "USTRY" | "EURC" | "PYUSD" | "BTC" | "ETH";
 
 export const SAMPLE = { shop: "Kopi Senja", title: "Two coffees", usd: 5 };
 

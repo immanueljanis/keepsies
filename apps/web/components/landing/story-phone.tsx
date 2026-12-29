@@ -14,11 +14,12 @@ import { Screen } from "@/components/ui/screen";
 import { QRCodeSVG } from "qrcode.react";
 import { units } from "@/lib/format";
 import { SAMPLE, type AssetCode } from "@/lib/sample";
+import { ASSET_NAMES } from "@/lib/screens";
 import { useMarket } from "./market";
 
-const CODES: AssetCode[] = ["XLM", "CETES"];
-const NAMES = { XLM: "Stellar lumens", CETES: "Mexican bond" };
-const HELD = { XLM: 5000, CETES: 400 };
+/** The sample wallet: enough of every asset for the $5 bill. */
+const HELD: Record<AssetCode, number> = { XLM: 5000, CETES: 400, TESOURO: 80, USTRY: 20, EURC: 20, PYUSD: 20, BTC: 0.0005, ETH: 0.015 };
+const CODES = Object.keys(HELD) as AssetCode[];
 const PHONE =
   "white-page absolute top-0 left-0 h-phone-tall w-phone overflow-hidden rounded-4xl bg-surface-base shadow-2xl ring-8 ring-accent select-none will-change-transform";
 const done = <Button block>Done</Button>;
@@ -46,16 +47,16 @@ function Receipt() {
 
 type Parts = Record<"ref" | "screens" | "flood" | "toast", Ref<HTMLDivElement>> & { tick: Ref<SVGPathElement> };
 
-/** The real app screens: home first, then one per step. The story fades between them. */
+/** One payment locks one asset, so the most valuable one sets what the wallet can spend. The real app screens: home first, then one per step. The story fades between them. */
 export function BuyerPhone({ ref, screens, flood, tick, toast }: Parts) {
   const { price, lock, spendShare, rate, fall } = useMarket();
-  const rows = CODES.map((code) => ({ id: code, code, name: NAMES[code], total: HELD[code], locked: 0, value: HELD[code] * price[code] }));
+  const rows = CODES.map((code) => ({ id: code, code, name: ASSET_NAMES[code], total: HELD[code], locked: 0, value: HELD[code] * price[code] }));
   const choices = CODES.map((code) => ({ id: code, code, locks: lock[code], value: lock[code] * price[code], enough: lock[code] <= HELD[code] }));
   const terms = { amount: SAMPLE.usd, code: "XLM", locks: lock.XLM, rate, owedAfter: SAMPLE.usd, fall };
   return (
     <div ref={ref} aria-hidden inert className={PHONE}>
       <div ref={screens} className="h-full *:absolute *:inset-0">
-        <HomeView spend={HELD.XLM * price.XLM * spendShare} assets={rows} debt={0} level="safe" />
+        <HomeView spend={Math.max(...rows.map(({ value }) => value)) * spendShare} assets={rows} debt={0} level="safe" />
         {scan}
         <PayView shop={SAMPLE.shop} note={SAMPLE.title} amount={SAMPLE.usd} choices={choices} chosen="XLM" terms={terms} open />
         <Receipt />

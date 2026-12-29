@@ -6,27 +6,30 @@ import { SAMPLE, type AssetCode, type Market } from "./sample";
 
 /** Testnet on 29 Dec 2026. Only for a build that cannot reach the network. */
 const LAST_KNOWN: Market = {
-  price: { XLM: 0.1119, CETES: 0.0581 },
-  lock: { XLM: 153.4, CETES: 295.3 },
+  price: { XLM: 0.1094, CETES: 0.0604, TESOURO: 0.229, USTRY: 1.0835, EURC: 1.0685, PYUSD: 1, BTC: 48300, ETH: 1549 },
+  lock: { XLM: 157, CETES: 284.2, TESOURO: 74.98, USTRY: 15.85, EURC: 16.07, PYUSD: 17.17, BTC: 0.000355, ETH: 0.01108 },
   spendShare: 0.291,
   rate: 0.00088,
   fall: 0.697,
   warnAt: 0.624,
 };
 
+const CODES = Object.keys(LAST_KNOWN.price) as AssetCode[];
+
 async function read(): Promise<Market> {
   const market = await getMarket();
   const options = keepOptions(market, BigInt(SAMPLE.usd) * UNIT);
-  const of = (code: AssetCode) => {
+  const found = CODES.map((code) => {
     const option = options.find(({ asset }) => asset.code === code);
     if (!option) throw new Error(`${code} has no fresh price or cannot be locked.`);
-    return option;
-  };
-  const xlm = of("XLM");
-  const cetes = of("CETES");
+    return { code, option };
+  });
+  const each = (value: (option: (typeof options)[number]) => number) =>
+    Object.fromEntries(found.map(({ code, option }) => [code, value(option)])) as Record<AssetCode, number>;
+  const xlm = found[CODES.indexOf("XLM")].option;
   return {
-    price: { XLM: toNumber(xlm.asset.price), CETES: toNumber(cetes.asset.price) },
-    lock: { XLM: toNumber(xlm.lock, xlm.asset.decimals), CETES: toNumber(cetes.lock, cetes.asset.decimals) },
+    price: each(({ asset }) => toNumber(asset.price)),
+    lock: each(({ asset, lock }) => toNumber(lock, asset.decimals)),
     spendShare: spendShare(market),
     rate: market.interest,
     fall: xlm.fall,
