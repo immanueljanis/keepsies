@@ -1,4 +1,4 @@
-const CACHE = "keepsies-v1";
+const CACHE = "keepsies-v2";
 const SHELL = ["/offline", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {

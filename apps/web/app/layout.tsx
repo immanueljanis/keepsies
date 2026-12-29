@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: SITE.description,
   applicationName: SITE.name,
   appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
-  icons: { icon: "/icon-192.png", apple: "/apple-icon.png" },
+  icons: { icon: ["/icon.svg", "/icon-192.png"], apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: SITE.themeColor, viewportFit: "cover" };
