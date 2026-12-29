@@ -32,7 +32,7 @@ beforeEach(() => {
 const newAddress = () => Keypair.random().publicKey();
 const post = (path: string, client: string, body: unknown, secret = SECRET) =>
   app.request(path, { method: "POST", headers: { "x-client-ip": client, "x-web-secret": secret }, body: JSON.stringify(body) });
-const ask = (client: string, kind = "bonds") => post("/api/test-tokens", client, { address: newAddress(), kind });
+const ask = (client: string, kind = "assets") => post("/api/test-tokens", client, { address: newAddress(), kind });
 const errorOf = async (response: Response) => ((await response.json()) as { error: { code: string; message: string } }).error;
 
 test("one person gets test tokens three times an hour, also with new wallets", async () => {
