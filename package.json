@@ -11,7 +11,7 @@
     "start": "npm run start --workspace @keepsies/web",
     "start:api": "npm run start --workspace @keepsies/api",
     "contract": "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
-    "test": "node --test \"packages/core/*.test.ts\" \"apps/api/*.test.ts\"",
+    "test": "node --test \"packages/core/*.test.ts\" \"apps/api/*.test.ts\" \"apps/web/*.test.ts\"",
     "test:testnet": "node packages/core/scripts/testnet.ts",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspace @keepsies/web",
