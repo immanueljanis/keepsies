@@ -30,7 +30,7 @@ export function ShopForm() {
     });
   };
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-8 py-8">
+    <div className="flex w-full flex-1 flex-col justify-center gap-8 py-4 @3xl:py-10">
       <h1 className="section-title text-center">Open your shop</h1>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <TextField id="name" label="Shop name" fill="raised" required maxLength={MAX_TEXT} autoComplete="organization" />
@@ -66,6 +66,6 @@ export function ShopForm() {
           Continue
         </Button>
       </form>
-    </main>
+    </div>
   );
 }

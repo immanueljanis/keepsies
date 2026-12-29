@@ -30,7 +30,7 @@ export function Balance({ signer }: { signer: Signer }) {
     });
   };
   return (
-    <section className={cn("well justify-between gap-10", PANEL)}>
+    <section className={cn("well justify-between gap-10 @3xl:min-h-150", PANEL)}>
       <div className="my-auto text-center">
         <h2 className="text-base text-text-secondary">Your balance</h2>
         <p className="mt-3">

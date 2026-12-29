@@ -1,36 +1,36 @@
-import Link from "next/link";
-import { TestTag, Wordmark } from "@/components/ui/wordmark";
+"use client";
 
-export const PANEL = "flex min-w-0 flex-col rounded-4xl p-5 md:p-8";
-const LINK = "flex min-h-11 items-center text-text-secondary underline-offset-4 hover:underline";
+import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { AppFrame } from "@/components/app/app-frame";
+import { HomeHeader } from "@/components/app/home-view";
+import { useOwner } from "@/components/app/owner";
+import { TabBar } from "@/components/app/tab-bar";
+import { Screen } from "@/components/ui/screen";
 
-interface Props {
-  shop?: string;
-  onChange?: () => void;
-  back?: boolean;
-  children: React.ReactNode;
-}
+export const PANEL = "flex min-w-0 shrink-0 flex-col rounded-4xl p-5 @3xl:p-8";
 
-/** The counter screen: wide on a tablet, one column on a phone. */
-export function ShopShell({ shop, onChange, back, children }: Props) {
+/** The shop's side of the app, in the same frame as the buyer's. `lead` is the counter, `children` is what the shop has taken. */
+export function ShopShell({ lead, children }: { lead?: React.ReactNode; children?: React.ReactNode }) {
+  const path = usePathname();
+  const owner = useOwner("shop");
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen(!open);
   return (
-    <div className="flex min-h-dvh flex-col gap-5 px-4 pt-5 pb-6 md:px-9">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Wordmark />
-        <TestTag />
-        <div className="ml-auto flex items-center gap-4 text-base">
-          {shop && <b className="max-w-48 truncate font-medium">{shop}</b>}
-          {onChange && (
-            <button type="button" onClick={onChange} className={LINK}>
-              Change
-            </button>
-          )}
-          <Link href={back ? "/shop" : "/home"} className={LINK}>
-            {back ? "New bill" : "Buyer app"}
-          </Link>
-        </div>
-      </header>
-      {children}
-    </div>
+    <AppFrame side="shop">
+      <Screen
+        wide
+        header={<HomeHeader onAccount={owner ? toggle : undefined} />}
+        footer={<TabBar active={path} side="shop" />}
+        lead={lead}
+        centered={!lead}
+        open={open && !!owner}
+        onClose={toggle}
+        sheetLabel="Account"
+        sheet={owner?.menu()}
+      >
+        {children}
+      </Screen>
+    </AppFrame>
   );
 }

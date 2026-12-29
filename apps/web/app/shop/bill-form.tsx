@@ -19,7 +19,7 @@ export function BillForm({ shop }: { shop: Shop }) {
     if (amount !== null) saveOpenBill({ payee: shop.address, amount, order: newOrder(), shop: shop.name, note: note.trim() });
   };
   return (
-    <form onSubmit={submit} className={cn("well justify-between gap-8", PANEL)}>
+    <form onSubmit={submit} className={cn("well justify-between gap-10 max-@3xl:flex-1 @3xl:min-h-150", PANEL)}>
       <h1 className="text-center text-xl font-medium tracking-tight">New bill</h1>
       <AmountInput id="amount" label="Amount in dollars" value={text} onChange={setText} className="figure-xl" />
       <div className="flex flex-col gap-2.5">

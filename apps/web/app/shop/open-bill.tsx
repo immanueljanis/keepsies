@@ -51,7 +51,7 @@ function Waiting({ bill, error }: { bill: NamedBill; error: string | null }) {
   }
 
   return (
-    <section className={cn("well items-center justify-between gap-6 text-center", PANEL)}>
+    <section className={cn("well items-center justify-center gap-6 text-center @3xl:gap-8", PANEL)}>
       <div>
         <p role="status" className="flex items-center justify-center gap-2 text-base font-medium">
           <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-status-positive" />
@@ -90,7 +90,7 @@ function Waiting({ bill, error }: { bill: NamedBill; error: string | null }) {
 
 function Received({ bill, receipt }: { bill: NamedBill; receipt: Receipt }) {
   return (
-    <section className={cn("well items-center justify-between gap-8 text-center", PANEL)}>
+    <section className={cn("well items-center justify-between gap-8 text-center max-@3xl:flex-1 @3xl:min-h-150", PANEL)}>
       <span />
       <div role="status" className="flex flex-col items-center">
         <span aria-hidden className="flex size-24 animate-pop items-center justify-center rounded-full bg-status-positive text-accent-fg">

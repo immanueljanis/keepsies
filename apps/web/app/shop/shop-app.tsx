@@ -1,7 +1,7 @@
 "use client";
 
 import { ShopShell } from "@/components/shop/shop-shell";
-import { saveShop, useOpenBill, useShop } from "@/lib/shop";
+import { useOpenBill, useShop } from "@/lib/shop";
 import { useReady } from "@/lib/store";
 import { BillForm } from "./bill-form";
 import { OpenBill } from "./open-bill";
@@ -12,7 +12,7 @@ export function ShopApp() {
   const ready = useReady();
   const shop = useShop();
   const bill = useOpenBill();
-  if (!ready) return <ShopShell>{null}</ShopShell>;
+  if (!ready) return <ShopShell lead={<div aria-hidden className="well h-110 shrink-0 animate-pulse rounded-4xl" />} />;
   if (!shop && !bill) {
     return (
       <ShopShell>
@@ -21,11 +21,8 @@ export function ShopApp() {
     );
   }
   return (
-    <ShopShell shop={shop?.name ?? bill?.shop} onChange={bill ? undefined : () => saveShop(null)}>
-      <main className="grid flex-1 gap-4 lg:grid-cols-[1.45fr_1fr]">
-        {bill ? <OpenBill key={bill.order} bill={bill} /> : shop && <BillForm shop={shop} />}
-        <Takings payee={shop?.address ?? bill!.payee} />
-      </main>
+    <ShopShell lead={bill ? <OpenBill key={bill.order} bill={bill} /> : shop && <BillForm shop={shop} />}>
+      <Takings name={shop?.name ?? bill!.shop} payee={shop?.address ?? bill!.payee} />
     </ShopShell>
   );
 }
