@@ -1,6 +1,7 @@
 /** Plain numbers for the screens. Amounts from the chain go through `toNumber` first. */
 export const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const units = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 0 : 2 });
+/** A part of one Bitcoin or Ether keeps three digits that count, so a small lock never reads as 0. */
+export const units = (n: number) => n.toLocaleString("en-US", n > 0 && n < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: n >= 100 ? 0 : 2 });
 export const percent = (share: number) => `${(share * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 export const day = (at: string | number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const date = (at: string | number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
