@@ -63,6 +63,7 @@ flowchart LR
   shop["Shop<br/>any browser"]
   web["apps/web<br/>Next.js"]
   core["packages/core<br/>runs in the browser"]
+  gateway["Cloudflare Worker<br/>flood limit"]
   api["apps/api<br/>Hono"]
   db[("PostgreSQL")]
   keepsies["Keepsies contract"]
@@ -76,7 +77,8 @@ flowchart LR
   keepsies -- "lock and borrow" --> blend
   core -- "repay and unlock" --> blend
   core -- "cash out" --> anchor
-  web -- "/api: history, bills, test tokens" --> api
+  web -- "/api: history, bills, test tokens" --> gateway
+  gateway --> api
   api --> db
   keepsies -. "payment events" .-> api
   blend -. "repayment events" .-> api
@@ -103,10 +105,12 @@ sequenceDiagram
 | --- | --- |
 | `contracts/keepsies` | The Soroban contract and its tests, in Rust. |
 | `packages/core` | Chain calls, money rules, bill links and cash-out, in TypeScript. |
-| `apps/web` | The Next.js web app. It holds no secret and sends every `/api` call to the API. |
+| `apps/web` | The Next.js web app. It holds no key of a wallet and sends every `/api` call to the API. |
 | `apps/api` | The API: payment history, bill names and test tokens. It reads payments and repayments from Stellar and stores them in PostgreSQL. |
 
 The history does not depend on the browser. The API reads it from the chain, so a payment is stored even if the buyer closes the tab, and nobody can add a false one. Only the wallet that owns a history can read it: each request carries a signature that is valid for five minutes. Payments and repayments still work when the API or the database is down.
+
+The test tokens come from one small wallet, so the API limits them: three gifts an hour and four a day for one person, and eight of each kind a day for everybody. It also limits bills and history reads for each minute. The website tells the API the address of the visitor, and a shared secret proves that the website wrote it.
 
 ## What is simulated
 
@@ -118,11 +122,12 @@ The history does not depend on the browser. The API reads it from the chain, so 
 ## Run it locally
 
 1. Install Node 24.2 or later and Docker, then run `npm install`.
-2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the secret key of a testnet wallet that holds test CETES, TESOURO and USDC. Without it, only the test-token route stops working.
+2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the secret key of a testnet wallet that holds test CETES, TESOURO and USDC. Without it, only the test-token route stops working. Leave `WEB_SECRET` empty on your computer.
 3. Run `npm run dev` and open `http://localhost:3000`. It starts PostgreSQL, the API on port 4000 and the web app.
 
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Contract tests, unit tests, types, lint and build. It needs Rust with `cargo` on the path. |
 | `npm run test:testnet` | Real payments, a repayment and a cash-out transfer on testnet. It needs the Stellar CLI key `keepsies-treasury`. |
+| `npx wrangler deploy --config apps/api/wrangler.jsonc` | Publishes the Cloudflare Worker that stands in front of the API. |
 | `stellar contract build --package keepsies` | Builds the contract. |
