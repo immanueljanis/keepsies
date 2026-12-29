@@ -87,7 +87,7 @@ export function Closing() {
           </div>
           <div>
             <dt className="text-sm text-accent-fg/80">You lock</dt>
-            <dd className="mt-2 text-lg font-medium">XLM, CETES or TESOURO</dd>
+            <dd className="mt-2 text-lg font-medium">XLM, bonds, euros, BTC or ETH</dd>
           </div>
           <div>
             <dt className="text-sm text-accent-fg/80">Shops get</dt>
