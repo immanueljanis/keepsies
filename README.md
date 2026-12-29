@@ -16,6 +16,11 @@ Stellar Hacks: Full Orbit
 
 </div>
 
+## Who it is for
+
+- **People who hold an asset for the long term and need dollars now.** A sale ends the position, often when the price is low. Keepsies lends against it instead.
+- **Shops that want the full price in dollars.** They need no account, carry no debt and wait for nobody.
+
 ## What it does
 
 1. **Keep.** Choose what to keep. It gets locked, not sold.
@@ -157,10 +162,14 @@ The test tokens come from one small wallet, so the API limits them to three gift
 - The Keepsies wallets are test keys in the browser. Google login will replace them.
 - The cash-out service is Stellar's test anchor. It follows the real steps but pays no cash.
 
-## Run it locally
+## How to run
+
+**In the browser, without an install:** open [keepsies-pay.vercel.app/shop](https://keepsies-pay.vercel.app/shop), open a shop and show a QR code. Scan it with a phone, or click it. Make a test wallet, pay, and see both sides change.
+
+**On your computer:** `npm install && npm run dev`, with Docker running.
 
 1. Install Node 24.2 or later and Docker, then run `npm install`.
-2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it there are no test tokens, and after 24 hours without a new price the contract refuses payments. Leave `WEB_SECRET` empty on your computer.
+2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer.
 3. Run `npm run dev` and open `http://localhost:3000`. It starts PostgreSQL, the API on port 4000 and the web app.
 
 | Command | What it does |
