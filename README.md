@@ -146,7 +146,7 @@ sequenceDiagram
 
 The history does not depend on the browser. The API reads it from the chain, so a payment is stored even if the buyer closes the tab, and nobody can add a false one. Only the wallet that owns a history can read it: each request carries a signature that is valid for five minutes. Payments and repayments still work when the API or the database is down. On testnet the API also copies the prices, so after 24 hours without it the contract refuses new payments.
 
-The test tokens come from one small wallet, so the API limits them: three gifts an hour and four a day for one person, and eight of each kind a day for everybody. It also limits bills and history reads for each minute. The website tells the API the address of the visitor, and a shared secret proves that the website wrote it.
+The test tokens come from one small wallet, so the API limits them to three gifts an hour for one internet address. An asset that runs out is left out of the gift. It also limits bills and history reads for each minute. The website tells the API the address of the visitor, and a shared secret proves that the website wrote it.
 
 ## What is simulated
 
