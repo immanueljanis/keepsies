@@ -2,11 +2,11 @@
 
 # Keepsies
 
-**Spend dollars. Keep your XLM.**
+**Spend dollars. Keep what's yours.**
 
-Pay a shop or cash out dollars against the XLM, the bonds or any other supported asset you hold. Repay later, and everything you locked comes back.
+Pay a shop or cash out dollars against what you hold: XLM, bonds, euros, Bitcoin or Ether. Repay later, and everything you locked comes back.
 
-[![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-17191B?logo=stellar&logoColor=white)](https://stellar.expert/explorer/testnet/contract/CCQDHBBXFT4PD6QIW2EJUDJVEWCWMJT6AFMJ3FFIHKJYE6KK346KAIKF)
+[![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-17191B?logo=stellar&logoColor=white)](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5)
 [![Blend v2](https://img.shields.io/badge/lending-Blend_v2-82A6C4)](https://docs.blend.capital/)
 
 Stellar Hacks: Full Orbit
@@ -57,19 +57,33 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 
 | What | Transaction |
 | --- | --- |
-| Keepsies contract `CCQDHBBXFT4PD6QIW2EJUDJVEWCWMJT6AFMJ3FFIHKJYE6KK346KAIKF` | [488a1c24…](https://stellar.expert/explorer/testnet/tx/488a1c24af0d210aa0262d248a7cd5ae2072d83611335c498e6dfbab7f301bc2) |
+| Keepsies contract `CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5` | [5214db04…](https://stellar.expert/explorer/testnet/tx/5214db04f1a02ff00c0be8b8b76922ed8713d85155dcfbd85a2b08a1fa3a31d3) |
 | Our Blend test pool `CDVRAT5PUH4UZXECCJXHYVIX57FN2GDX7554WCIJPUD2BB5QL2KLUIUM` | [9c686649…](https://stellar.expert/explorer/testnet/tx/9c686649516637d383bea2602f4005b60bdc037177b7a4c03b5a6cc2a42969e9) |
 | Price oracle of the pool `CDJJ7FDIX3T5TO443V3L3AU73JZFLADRIQEWYAPV7OFMXQNBGGC4CWOU` | [d6d3d0a5…](https://stellar.expert/explorer/testnet/tx/d6d3d0a5f8eb68a185f41655a00a479f5a8acd4a25554849e56074d74ee2dc5d) |
-| Lock XLM and pay a shop 1 USDC | [3989676b…](https://stellar.expert/explorer/testnet/tx/3989676bcd633db6eec85e5ef4b43671b7a2c99c5f83e6fab2a789d19bee7206) |
-| Lock CETES and pay a shop 1 USDC | [3de4462b…](https://stellar.expert/explorer/testnet/tx/3de4462b4ec62502ccb3f57069424a507dfc43465ae5e48cb6b5ec499df0faec) |
-| Lock TESOURO and pay a shop 1 USDC | [81d77a54…](https://stellar.expert/explorer/testnet/tx/81d77a54cceeb660b5bf0cd621ce74e94b23b0fffc3fb2705a19093a2f80570c) |
-| Lock USTRY and pay a shop 1 USDC | [fcab591e…](https://stellar.expert/explorer/testnet/tx/fcab591e36439a39f752f1c7de2e2993ad96b02f1d56382d16d865f4d49b868f) |
-| Lock EURC and pay a shop 1 USDC | [fa559276…](https://stellar.expert/explorer/testnet/tx/fa559276093b2d878083de5c7811d303b76244dee98a2aae9c26426760ce2732) |
-| Lock PYUSD and pay a shop 1 USDC | [768c7a03…](https://stellar.expert/explorer/testnet/tx/768c7a0311a32aba0bc984a598d13d31bb012bac963bb493587bd26a911e9a93) |
-| Lock BTC and pay a shop 1 USDC | [f22c5c0f…](https://stellar.expert/explorer/testnet/tx/f22c5c0f42c4ce61a09be6b5e6552827299e089abeaa457f1af1bdc20042b49c) |
-| Lock ETH and pay a shop 1 USDC | [060dec1a…](https://stellar.expert/explorer/testnet/tx/060dec1a14f48c0479d393948fcf22345596053314d0f63bccbf65159222fa58) |
-| Repay once and take all eight assets back | [850c7722…](https://stellar.expert/explorer/testnet/tx/850c7722a83a0a73254cd11f5a7dd67f445e5632f33421fa8d494f5fbe844beb) |
-| Borrow for a cash-out and send it to the cash-out service | [41a1faa4…](https://stellar.expert/explorer/testnet/tx/41a1faa49f5c805a3b360f7a2b07bb0064d250fb3f8d9da12ace7542c1d2ecfb) |
+| Lock XLM and pay a shop 1 USDC | [4252787e…](https://stellar.expert/explorer/testnet/tx/4252787e84ad032b4ddf7db7f836d938b70a55fe666856189f40797832ebd343) |
+| Lock CETES and pay a shop 1 USDC | [81028087…](https://stellar.expert/explorer/testnet/tx/81028087b124a0689e66285e6707c1e41b6bb0e615ef6039426574f43234bac0) |
+| Lock TESOURO and pay a shop 1 USDC | [0fccf75a…](https://stellar.expert/explorer/testnet/tx/0fccf75a40aa8ecc8131953a74932fe0fb4e0e81ead50cb6ff726b6b1af06e01) |
+| Lock USTRY and pay a shop 1 USDC | [6e554aba…](https://stellar.expert/explorer/testnet/tx/6e554aba5e0a6dcefcc64b70c83511b5e27e62e26f4bb9d73677e0114c411125) |
+| Lock EURC and pay a shop 1 USDC | [9bd7e8c5…](https://stellar.expert/explorer/testnet/tx/9bd7e8c5d182ca8badd9e8597dc895366a3e750ca4acfb99d2b405f54a3c9d67) |
+| Lock PYUSD and pay a shop 1 USDC | [17233364…](https://stellar.expert/explorer/testnet/tx/17233364bb669ba5ccfbf2ce072d3f686887c41c35e78b06f80d6090738df0b8) |
+| Lock BTC and pay a shop 1 USDC | [88eced1b…](https://stellar.expert/explorer/testnet/tx/88eced1bb741b74417705e898c26712d6a3761664457d5fbc9f5682974e2c3bf) |
+| Lock ETH and pay a shop 1 USDC | [8fb2dbf0…](https://stellar.expert/explorer/testnet/tx/8fb2dbf01665c9624512b555789b38eae17a7be2cd3a457546de3336af7b6c44) |
+| Repay once and take all eight assets back | [9f070eab…](https://stellar.expert/explorer/testnet/tx/9f070eab2870cbb9034bbcaed47ae6cae030e9683fd8477bc28d90955d56ca8d) |
+| Borrow for a cash-out and send it to the cash-out service | [3f11ccd2…](https://stellar.expert/explorer/testnet/tx/3f11ccd20681e7f37751b8cff45054103702b8d61c91aee5f81ebd6513cf0ff2) |
+
+### Check the contract yourself
+
+GitHub Actions built the contract from the tag `v0.1.0`, and that file is on testnet. `rust-toolchain.toml` fixes the compiler, so every build gives the same file. You need Rust and the Stellar CLI 30.1.0.
+
+```sh
+git checkout v0.1.0
+stellar contract build --package keepsies --optimize --out-dir out \
+  --meta source_repo=github:immanueljanis/keepsies --meta home_domain=keepsies-pay.vercel.app
+stellar contract fetch --network testnet --out-file out/onchain.wasm --id CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5
+shasum -a 256 out/*.wasm
+```
+
+Both files must show `8e3d30d0978a060c578da759a2c3f493afb1078b46a621d9ae03ca05b308059b`. The explorer does not mark the contract as verified yet, because GitHub signs only the builds of public repositories.
 
 ## Architecture
 
