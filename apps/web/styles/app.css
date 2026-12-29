@@ -1,0 +1,55 @@
+/* The app is a white page. What lies on it is grey, so it still stands out. */
+@utility white-page {
+  --color-surface-base: var(--brand-raised);
+  --color-surface-raised: var(--brand-surface);
+
+  /* A well is the light grey here, and what lies in it goes back to white. */
+  & .well {
+    --color-surface-sunken: var(--brand-surface);
+    --color-surface-raised: var(--brand-raised);
+  }
+}
+@utility card-sky {
+  background: linear-gradient(170deg, var(--color-blue-deep), var(--color-blue) 62%, color-mix(in srgb, var(--color-blue-mid) 55%, var(--color-blue)));
+}
+@utility card-lift { box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--color-blue-deep) 70%, transparent); }
+
+/* The amount and its cover, see dust.tsx. The padding keeps the mask off tall glyphs. */
+@utility dust-text {
+  display: inline-block;
+  margin: -0.15em;
+  padding: 0.15em;
+  mask-image: linear-gradient(to right, transparent calc(var(--dust) * 125% - 25%), black calc(var(--dust) * 125%));
+}
+@utility dust-grains {
+  position: absolute;
+  top: calc(0.14em - 0.45em);
+  left: -0.45em;
+  width: calc(100% + 0.9em);
+  height: 1.8em;
+  pointer-events: none;
+}
+
+/* Parts of a page come in one after the other. Set --at to the place in line. */
+@utility come-in {
+  animation: come-in 700ms var(--ease-soft) backwards;
+  animation-delay: calc(var(--at, 0) * 70ms);
+}
+@keyframes come-in { from { opacity: 0; transform: translateY(1.5rem); } }
+
+/* A waiting button keeps its colour, and a light passes through it again and again. */
+@utility button-busy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  cursor: progress;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(100deg, transparent 20%, var(--color-blue) 50%, transparent 80%);
+    animation: button-busy 1.8s ease-in-out infinite backwards;
+  }
+}
+@keyframes button-busy { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

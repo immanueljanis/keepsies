@@ -38,11 +38,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function openCashOut(signer: Signer, amount: bigint): Promise<CashOut> {
   const { min, max } = CASH_LIMIT;
-  if (amount < min || amount > max) throw new KeepsiesError(`The cash-out service takes ${dollars(min)} to ${dollars(max)}.`, null);
+  if (amount < min || amount > max) throw new KeepsiesError(`Choose ${dollars(min)} to ${dollars(max)}.`, null);
   const query = new URLSearchParams({ account: signer.address, home_domain: HOST });
   const { transaction } = await call<{ transaction: string }>(`/auth?${query}`);
   const { tx, clientAccountID } = WebAuth.readChallengeTx(transaction, SIGNING_KEY, PASSPHRASE, HOST, HOST);
-  if (clientAccountID !== signer.address) throw new KeepsiesError("The cash-out service sent a wrong sign-in request.", null);
+  if (clientAccountID !== signer.address) throw new KeepsiesError("The cash-out service sent a wrong sign-in request. Try again.", null);
   tx.addSignature(signer.address, Buffer.from(await signer.signHash(tx.hash())).toString("base64"));
   const headers = { "Content-Type": "application/json" };
   const { token } = await call<{ token: string }>("/auth", { method: "POST", headers, body: JSON.stringify({ transaction: tx.toXDR() }) });
@@ -76,7 +76,7 @@ async function accountAt(owner: string): Promise<{ account: Account; ledger: num
   const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(owner).xdrPublicKey() }));
   const { entries, latestLedger } = await server.getLedgerEntries(key);
   const entry = entries[0]?.val;
-  if (entry?.type !== "account") throw new KeepsiesError("Set up this wallet first.", null);
+  if (entry?.type !== "account") throw new KeepsiesError("This wallet is not ready. Set it up first.", null);
   return { account: new Account(owner, entry.value.seqNum.toString()), ledger: latestLedger };
 }
 
@@ -103,18 +103,18 @@ export async function finishCashOut(signer: Signer, cashOut: CashOut, contract: 
   const step = stepOf(status);
   if (step === "waiting" || step === "done") return null;
   if (step === "stopped") throw new KeepsiesError("This cash-out has ended. Start a new one.", null);
-  if (step === "form" || !withdraw_anchor_account || !withdraw_memo) throw new KeepsiesError("The cash-out form is not complete yet.", null);
+  if (step === "form" || !withdraw_anchor_account || !withdraw_memo) throw new KeepsiesError("The form is not complete yet. Finish it first.", null);
   const amount = BigInt(cashOut.amount);
   if (parseAmount(amount_in ?? "") !== amount) throw new KeepsiesError("The cash-out service changed the amount. Start a new cash-out.", null);
   const bill = { payee: signer.address, amount, order: orderOf(cashOut.id) };
   const borrowed = await getReceipt(bill);
-  if (borrowed && Date.now() / 1000 - Number(borrowed.paid_at) > RESUME_SECONDS) throw new KeepsiesError("This cash-out is too old to finish. The dollars you borrowed are in your wallet.", null);
+  if (borrowed && Date.now() / 1000 - Number(borrowed.paid_at) > RESUME_SECONDS) throw new KeepsiesError("This cash-out is too old to finish. The dollars you borrowed are in your wallet. Start a new cash-out.", null);
   if (!borrowed) {
     const wallet = await getWallet(signer.address);
     const asset = wallet.kept.find((kept) => kept.contract === contract && kept.canLock);
-    if (!asset) throw new KeepsiesError("This asset cannot be kept right now.", null);
+    if (!asset) throw new KeepsiesError("This cannot be locked right now. Choose another asset.", null);
     const lock = lockFor(wallet, asset, amount);
-    if (lock > available(asset)) throw new KeepsiesError("Your balance is too low.", null);
+    if (lock > available(asset)) throw new KeepsiesError("Your balance is too low. Try a smaller amount.", null);
     await pay(signer, bill, contract, lock);
   }
   const { account, ledger } = await accountAt(signer.address);

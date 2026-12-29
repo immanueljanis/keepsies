@@ -48,23 +48,23 @@ export class KeepsiesError extends Error {
 export const messageOf = (error: unknown) => (error instanceof KeepsiesError ? error.message : "Could not reach the network. Try again.");
 
 const REASONS: Record<number, string> = {
-  2002: "This bill is already paid.",
-  2003: "This is more than your 30% limit.",
+  2002: "This bill is already paid. Ask the shop for a new one.",
+  2003: "This is more than your 30% limit. Try a smaller amount.",
   2004: "There is no fresh price right now. Try again later.",
-  2006: "You have none of this asset saved.",
-  2007: "This payee cannot receive money.",
-  1205: "This would make your saved assets too risky.",
-  1206: "The lending pool is paused.",
-  1207: "The lending pool has too few dollars left.",
+  2006: "You have none of this saved. Choose another asset.",
+  2007: "This address cannot receive money. Ask the shop for another one.",
+  1205: "This would put what you keep at risk. Try a smaller amount.",
+  1206: "The lending pool is paused. Try again later.",
+  1207: "The lending pool is low on dollars. Try a smaller amount.",
   1210: "There is no fresh price right now. Try again later.",
-  10: "Your balance is too low.",
-  13: "The receiver has not turned on dollars yet.",
+  10: "Your balance is too low. Try a smaller amount.",
+  13: "The shop cannot receive USDC yet. Ask them to turn it on.",
 };
 
 function toError(detail: string): KeepsiesError {
   const code = Number(detail.match(/Error\(Contract, #(\d+)\)/)?.[1] ?? NaN);
-  if (Number.isNaN(code)) return new KeepsiesError(`Stellar rejected this: ${detail.slice(0, 160)}`, null);
-  return new KeepsiesError(REASONS[code] ?? `Stellar rejected this (code ${code}).`, code);
+  if (Number.isNaN(code)) return new KeepsiesError(`Stellar rejected this: ${detail.slice(0, 160)}. Try again.`, null);
+  return new KeepsiesError(REASONS[code] ?? `Stellar rejected this (code ${code}). Try again.`, code);
 }
 
 const address = (value: string) => new Address(value).toScVal();
@@ -154,7 +154,7 @@ async function refuseLostDollars(payee: string): Promise<void> {
 }
 
 export async function checkPayee(payee: string): Promise<void> {
-  if (!isAddress(payee)) throw new KeepsiesError("This is not a Stellar address. It starts with G and has 56 characters.", null);
+  if (!isAddress(payee)) throw new KeepsiesError("This is not a Stellar address. Check that it starts with G and has 56 characters.", null);
   const [ready] = await Promise.all([canReceiveDollars(payee), refuseLostDollars(payee)]);
   if (!ready) throw new KeepsiesError("This address cannot receive USDC yet. Turn on USDC in that wallet first.", null);
 }
@@ -163,7 +163,7 @@ export async function withdrawAll(signer: Signer, to: string): Promise<{ hash: s
   if (to === signer.address) throw new KeepsiesError("This is the address of this wallet. Type another one.", null);
   await checkPayee(to);
   const amount = await balanceOf(TOKENS.USDC.contract, signer.address);
-  if (!amount) throw new KeepsiesError("There was nothing to withdraw.", null);
+  if (!amount) throw new KeepsiesError("There is nothing to withdraw yet. Make a sale first.", null);
   const hash = await send(signer, [Operation.payment({ destination: to, asset: TOKENS.USDC.asset, amount: toText(amount) })]);
   return { hash, amount };
 }
@@ -248,6 +248,34 @@ export async function getWallet(owner: string): Promise<Wallet> {
   };
 }
 
+/** Prices, limit and interest as an empty wallet sees them, for pages without a wallet. */
+export async function getMarket(): Promise<Wallet> {
+  const [config, pool, list, usdc] = await Promise.all([
+    read<{ limit_bps: number }>(KEEPSIES, "config"),
+    read<{ oracle: string }>(BLEND_POOL, "get_config"),
+    poolAssets(),
+    reserve(TOKENS.USDC.contract),
+  ]);
+  const limitBps = BigInt(config.limit_bps);
+  const kept = await Promise.all(
+    list.filter((contract) => contract !== TOKENS.USDC.contract).map(async (contract): Promise<Kept | null> => {
+      const [token, asset, price] = await Promise.all([tokenOf(contract), reserve(contract), freshPrice(pool.oracle, contract)]);
+      if (price === null) return null;
+      const weight = weightOf(asset, usdc);
+      return { contract, code: token.code, decimals: token.decimals, price, free: 0n, saved: 0n, weight, canLock: canLock(asset, weight, limitBps) };
+    }),
+  );
+  return {
+    kept: kept.filter((asset) => asset !== null),
+    dollars: 0n,
+    debt: 0n,
+    collateralValue: 0n,
+    debtValue: 0n,
+    limitBps,
+    interest: borrowRate(usdc),
+  };
+}
+
 export async function pay(signer: Signer, bill: Bill, contract: string, lock: bigint): Promise<string> {
   if (bill.payee !== signer.address) await refuseLostDollars(bill.payee);
   const args = [address(signer.address), address(bill.payee), address(contract)];
@@ -269,7 +297,7 @@ export function getReceipt(bill: Bill): Promise<Receipt | null> {
 
 export async function repayAll(signer: Signer): Promise<string> {
   const position = await getPosition(signer.address);
-  if (missingToRepay(position) > 0n) throw new KeepsiesError("You do not have enough dollars to repay.", null);
+  if (missingToRepay(position) > 0n) throw new KeepsiesError("You need more dollars to repay. Get free test dollars first.", null);
   const request = (type: number, contract: string, amount: bigint) =>
     xdr.ScVal.scvMap(
       Object.entries({ address: address(contract), amount: i128(amount), request_type: xdr.ScVal.scvU32(type) }).map(
@@ -279,7 +307,7 @@ export async function repayAll(signer: Signer): Promise<string> {
   const requests = [];
   if (position.debt > 0n) requests.push(request(BLEND.repay, TOKENS.USDC.contract, position.debt + REPAY_MARGIN));
   for (const contract of position.locked.keys()) requests.push(request(BLEND.withdrawCollateral, contract, EVERYTHING));
-  if (requests.length === 0) throw new KeepsiesError("There is nothing to repay.", null);
+  if (requests.length === 0) throw new KeepsiesError("You owe nothing. Scan a shop to spend.", null);
   const user = address(signer.address);
   return invoke(signer, BLEND_POOL, "submit", user, user, user, xdr.ScVal.scvVec(requests));
 }

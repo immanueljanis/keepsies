@@ -7,7 +7,7 @@ const XLM_RESERVE = 5n * UNIT;
 const RATE_UNIT = 10_000_000;
 const HIGH_USE = 0.95;
 const SAFE_FALL = 0.6;
-const RISK_FALL = 0.35;
+export const RISK_FALL = 0.35;
 const MIN_FALL = 0.5;
 
 export interface Reserve {
@@ -88,6 +88,9 @@ export function keepOptions(wallet: Wallet, amount: bigint): KeepOption[] {
     return { asset, lock, value, available: free, enough: lock <= free, fall };
   });
 }
+
+/** Share of what you hold that you can spend, with the same margin as a payment. */
+export const spendShare = (wallet: Pick<Wallet, "limitBps">) => Number(wallet.limitBps) / Number(LOCK_MARGIN_BPS);
 
 export function spendable(wallet: Wallet): bigint {
   const room = (value: bigint) => (value * wallet.limitBps) / LOCK_MARGIN_BPS;

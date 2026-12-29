@@ -1,0 +1,30 @@
+/* Layer 1, the brand. The only file with raw colour values. */
+:root {
+  --brand-surface: #f6f6f6;
+  --brand-raised: #ffffff;
+  --brand-sunken: #e6e6e6;
+  --brand-ink: #0b0b0b;
+  --brand-ink-secondary: #5f5f5f;
+  --brand-ink-muted: #626262;
+  --brand-line: #ebebeb;
+  --brand-line-strong: #8a8a8a;
+  --brand-accent: #0b0b0b;
+  --brand-accent-hover: #2a2a2a;
+  --brand-on-accent: #ffffff;
+  --brand-lens: #1a1a1a;
+
+  --brand-positive: #1a56f0;
+  --brand-negative: #b3261e;
+  --brand-warning: #9a4b00;
+  --brand-info: #1a56f0;
+
+  /* Blue is the one colour next to black and white. */
+  --brand-blue: #1a56f0;
+  --brand-blue-deep: #1241c6;
+  --brand-blue-mid: #3f86ff;
+  --brand-blue-light: #9cc4ff;
+  /* Circle's own blue, only for the USDC mark. */
+  --brand-usdc: #0b53bf;
+  --brand-metal: #15171c;
+  --brand-metal-light: #2b2f38;
+}

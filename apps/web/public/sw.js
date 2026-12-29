@@ -1,0 +1,41 @@
+const CACHE = "keepsies-v1";
+const SHELL = ["/offline", "/icon-192.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function keep(request, response) {
+  if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
+  return response;
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== location.origin) return;
+
+  if (request.mode === "navigate") {
+    // Bill links carry a shop and an amount, so their pages are never stored.
+    event.respondWith(
+      fetch(request)
+        .then((r) => (url.search ? r : keep(request, r)))
+        .catch(async () => (await caches.match(request)) ?? caches.match("/offline")),
+    );
+    return;
+  }
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.endsWith(".png")) {
+    event.respondWith(
+      caches.match(request).then((hit) => hit ?? fetch(request).then((r) => keep(request, r))),
+    );
+  }
+});
