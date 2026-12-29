@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Signer } from "@keepsies/core/chain.ts";
+import { prepareWallet, type Signer } from "@keepsies/core/chain.ts";
 import { TOKENS, UNIT } from "@keepsies/core/config.ts";
 import { toNumber } from "@keepsies/core/money.ts";
 import { available, lockFor, safety, spendable, valueOf } from "@keepsies/core/position.ts";
@@ -22,7 +22,6 @@ import { store, useStored } from "@/lib/store";
 const HIDDEN = "keepsies.hide-amounts";
 /** Below this many payments the page still has room to fill. */
 const FEW = 3;
-const TEST_BONDS: string[] = [TOKENS.CETES.contract, TOKENS.TESOURO.contract];
 
 export function Home() {
   return <WalletGate header={<HomeHeader />}>{(signer) => <Overview signer={signer} />}</WalletGate>;
@@ -44,12 +43,13 @@ function Overview({ signer }: { signer: Signer }) {
       <Loading {...shell} label="Loading your wallet" />
     );
   }
-  const getBonds = () =>
-    run("bonds", async () => {
-      await requestTestTokens(signer.address, "bonds");
+  const getGift = () =>
+    run("gift", async () => {
+      await prepareWallet(signer);
+      await requestTestTokens(signer.address, "assets");
       await refresh();
     });
-  const missesBonds = wallet.kept.some(({ contract, free, saved }) => TEST_BONDS.includes(contract) && free + saved === 0n);
+  const missesAssets = wallet.kept.some(({ contract, free, saved }) => contract !== TOKENS.XLM.contract && free + saved === 0n);
   const [asset] = wallet.kept.filter(({ canLock }) => canLock).sort((a, b) => Number(valueOf(b, available(b)) - valueOf(a, available(a))));
   return (
     <HomeView
@@ -71,7 +71,7 @@ function Overview({ signer }: { signer: Signer }) {
       debt={toNumber(wallet.debt)}
       level={safety(wallet).level}
       problem={failure ?? error}
-      bonds={missesBonds ? { busy: busy !== null, get: getBonds } : null}
+      gift={missesAssets ? { busy: busy !== null, get: getGift } : null}
       privacy={{ hidden, toggle: () => store(HIDDEN, hidden ? null : "yes") }}
       account={{ open, toggle: () => setOpen(!open), sheet: <Account address={signer.address} /> }}
     />
