@@ -23,7 +23,7 @@ test("a wallet gets only the assets that it has none of", () => {
 });
 
 test("an asset that ran out does not stop the others, and nobody is left without an answer", () => {
-  assert.deepEqual(codes({ ...cetes, stock: 299n * UNIT }, btc), ["BTC"]);
+  assert.deepEqual(codes({ ...cetes, stock: 149n * UNIT }, btc), ["BTC"]);
   assert.equal(refusal({ ...cetes, stock: 0n }), "UPSTREAM_ERROR");
   assert.equal(refusal({ ...cetes, free: null }, btc), "WALLET_NOT_READY");
 });

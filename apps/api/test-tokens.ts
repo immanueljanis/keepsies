@@ -8,8 +8,8 @@ import { Refusal } from "./errors.ts";
 import { within, type Reserve } from "./limits.ts";
 import { inTurn, treasury } from "./treasury.ts";
 
-/** One gift is worth about 10 to 25 dollars of each asset. */
-const GIFTS = { CETES: 300n * UNIT, TESOURO: 40n * UNIT, EURC: 20n * UNIT, USTRY: 20n * UNIT, PYUSD: 20n * UNIT, BTC: UNIT / 2_000n, ETH: (15n * UNIT) / 1_000n };
+/** CETES and TESOURO come from Etherfuse, so our stock of them is small and their gifts are too. The others are our own copies. */
+const GIFTS = { CETES: 150n * UNIT, TESOURO: 10n * UNIT, EURC: 20n * UNIT, USTRY: 20n * UNIT, PYUSD: 20n * UNIT, BTC: UNIT / 2_000n, ETH: (15n * UNIT) / 1_000n };
 const MAX_DOLLARS = 25n * UNIT;
 const INTEREST_ROOM = UNIT / 20n;
 
