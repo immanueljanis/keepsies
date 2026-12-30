@@ -2,13 +2,16 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Link2 } from "lucide-react";
-import { billLink, readCode, type NamedBill, type PayRequest } from "@keepsies/core/bill.ts";
+import { Link2, Store } from "lucide-react";
+import { billLink, newOrder, readCode, type NamedBill, type PayRequest } from "@keepsies/core/bill.ts";
+import { TREASURY, UNIT } from "@keepsies/core/config.ts";
 import { Loading } from "@/components/app/loading";
 import { TopBar } from "@/components/app/top-bar";
 import { Button } from "@/components/ui/button";
 import { Screen } from "@/components/ui/screen";
 import { TextField } from "@/components/ui/text-field";
+import { saveBill } from "@/lib/history";
+import { SAMPLE } from "@/lib/sample";
 import { Amount } from "./amount";
 import { Camera } from "./camera";
 
@@ -37,6 +40,13 @@ export function Scan() {
     },
     [open],
   );
+
+  /** A bill of our own test wallet, for a visitor who has no shop to scan. */
+  function trySample() {
+    const bill = { payee: TREASURY, amount: BigInt(SAMPLE.usd) * UNIT, order: newOrder(), shop: SAMPLE.shop, note: SAMPLE.title };
+    void saveBill(bill).catch(() => null);
+    open(bill);
+  }
 
   async function paste() {
     const field = form.current?.elements.namedItem("code") as HTMLInputElement;
@@ -87,17 +97,23 @@ export function Scan() {
         </form>
       }
       footer={
-        <Button
-          variant="secondary"
-          block
-          onClick={() => {
-            setProblem(null);
-            setPasting(true);
-          }}
-        >
-          <Link2 aria-hidden />
-          Paste a link or address
-        </Button>
+        <>
+          <Button block onClick={trySample}>
+            <Store aria-hidden />
+            Try a sample shop
+          </Button>
+          <Button
+            variant="secondary"
+            block
+            onClick={() => {
+              setProblem(null);
+              setPasting(true);
+            }}
+          >
+            <Link2 aria-hidden />
+            Paste a link or address
+          </Button>
+        </>
       }
     >
       <Camera onRead={read} />

@@ -7,8 +7,8 @@ export const BLEND_POOL = "CDVRAT5PUH4UZXECCJXHYVIX57FN2GDX7554WCIJPUD2BB5QL2KLU
 
 export const UNIT = 10_000_000n;
 
-/** The wallet that made the test copies, the test pool and its price oracle. */
-const TREASURY = "GAUEOFBHARTDH7RIJIJDVVNMJEIUEA6U3TV7ZC73KFLKFN5YC4SPJESM";
+/** The wallet that made the test copies, the test pool and its price oracle. It gives the test tokens, and it is the sample shop. */
+export const TREASURY = "GAUEOFBHARTDH7RIJIJDVVNMJEIUEA6U3TV7ZC73KFLKFN5YC4SPJESM";
 
 const token = (asset: Asset) => ({ asset, contract: asset.contractId(PASSPHRASE) });
 
