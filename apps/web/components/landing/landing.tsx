@@ -1,5 +1,6 @@
 import type { Market } from "@/lib/sample";
 import { Balance } from "./balance";
+import { BondPays } from "./bond-pays";
 import { Closing } from "./closing";
 import { Coins } from "./coins";
 import { LitText } from "./lit-text";
@@ -17,6 +18,7 @@ export function Landing({ market }: { market: Market }) {
         <Story />
         <LitText />
         <Coins />
+        <BondPays />
         <Pages />
         <Balance />
         <ShopBand />
