@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, type SubmitEvent } from "react";
 import { newOrder, type NamedBill, type PayRequest } from "@keepsies/core/bill.ts";
 import { checkPayee } from "@keepsies/core/chain.ts";
-import { parseDollars, toNumber } from "@keepsies/core/money.ts";
+import { toNumber } from "@keepsies/core/money.ts";
+import { noteWith } from "@keepsies/core/rates.ts";
+import { usePrice } from "@/components/app/price-input";
 import { TopBar } from "@/components/app/top-bar";
 import { Problem } from "@/components/problem";
-import { AmountInput } from "@/components/ui/amount-input";
 import { Button } from "@/components/ui/button";
 import { Usd } from "@/components/ui/money";
 import { Screen } from "@/components/ui/screen";
@@ -20,8 +21,8 @@ interface Props {
 
 export function Amount({ request: { payee, amount: asked, note }, onReady, onCancel }: Props) {
   const { busy, error, run } = useAction();
-  const [text, setText] = useState("");
-  const amount = asked ?? parseDollars(text);
+  const price = usePrice("amount");
+  const amount = asked ?? price.amount;
   const left = useRef(false);
   useEffect(() => {
     left.current = false;
@@ -34,7 +35,7 @@ export function Amount({ request: { payee, amount: asked, note }, onReady, onCan
     if (amount === null) return;
     run("check", async () => {
       await checkPayee(payee);
-      if (!left.current) onReady({ payee, amount, order: newOrder(), shop: "", note });
+      if (!left.current) onReady({ payee, amount, order: newOrder(), shop: "", note: noteWith(note, asked === null ? price.local : "") });
     });
   };
   return (
@@ -54,7 +55,7 @@ export function Amount({ request: { payee, amount: asked, note }, onReady, onCan
       >
         <section className="well rounded-3xl px-4 py-10 text-center">
           {asked === null ? (
-            <AmountInput id="amount" label="Amount in dollars" value={text} onChange={setText} />
+            price.input
           ) : (
             <>
               <h2 className="text-base text-text-secondary">The code asks for</h2>
