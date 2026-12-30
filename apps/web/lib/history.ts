@@ -11,8 +11,22 @@ const REFRESH_MS = 5_000;
 export const saveBill = ({ payee, amount, ...words }: NamedBill) =>
   callApi("/api/bills", postJson({ to: payee, amount: amount.toString(), ...words }), "The bill could not be saved.");
 
+/** Shorter than the five minutes for which the API accepts a proof. */
+const PROOF_MS = 2 * 60_000;
+const proofs = new Map<string, { at: number; header: Promise<string> }>();
+
+/** One proof serves many reads, because a Google wallet asks Privy for each signature. */
+export function proofOf(signer: Signer): Promise<string> {
+  const last = proofs.get(signer.address);
+  if (last && Date.now() - last.at < PROOF_MS) return last.header;
+  const header = signIn(signer);
+  proofs.set(signer.address, { at: Date.now(), header });
+  header.catch(() => proofs.delete(signer.address));
+  return header;
+}
+
 async function readPage(signer: Signer, before?: string): Promise<HistoryPage> {
-  const headers = { Authorization: await signIn(signer) };
+  const headers = { Authorization: await proofOf(signer) };
   return callApi(`/api/history${before ? `?before=${before}` : ""}`, { headers }, "Your history is not available right now.");
 }
 
