@@ -4,7 +4,7 @@ import { address, invoke, readOn, read, type Signer } from "@keepsies/core/chain
 import { BLEND_POOL, TOKENS, type TokenCode } from "@keepsies/core/config.ts";
 import { inTurn } from "./treasury.ts";
 
-const MAINNET = { server: new rpc.Server("https://mainnet.sorobanrpc.com", { timeout: 10_000 }), passphrase: Networks.PUBLIC };
+export const MAINNET = { server: new rpc.Server("https://mainnet.sorobanrpc.com", { timeout: 10_000 }), passphrase: Networks.PUBLIC };
 const EVERY_MS = 10 * 60_000;
 const RETRY_MS = 60_000;
 const MAX_AGE_SECONDS = 12n * 3_600n;
@@ -12,7 +12,9 @@ const MAX_AGE_SECONDS = 12n * 3_600n;
 const TO_KEEPSIES = 10n ** 7n;
 
 const symbol = (text: string) => xdr.ScVal.scvSymbol(text);
-const exchanges = (code: string) => ({ feed: "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN", asset: xdr.ScVal.scvVec([symbol("Other"), symbol(code)]) });
+/** The name of something that is not a Stellar token, as Reflector writes it. */
+export const offChain = (code: string) => xdr.ScVal.scvVec([symbol("Other"), symbol(code)]);
+const exchanges = (code: string) => ({ feed: "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN", asset: offChain(code) });
 const stellarDex = (contract: string) => ({ feed: "CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M", asset: xdr.ScVal.scvVec([symbol("Stellar"), address(contract)]) });
 
 /** Where the mainnet price of each test token comes from: a Reflector feed and the name of the asset in it. */

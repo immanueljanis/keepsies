@@ -3,11 +3,13 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { isAddress, readBill } from "@keepsies/core/bill.ts";
 import { signedInAs } from "@keepsies/core/history.ts";
+import { shared } from "@keepsies/core/shared.ts";
 import { clientOf, isFromWeb } from "./caller.ts";
 import type { Db } from "./db.ts";
 import { Refusal, STATUS } from "./errors.ts";
 import { readHistory, saveBill } from "./history.ts";
 import { createLimits } from "./limits.ts";
+import { createRates } from "./rates.ts";
 import { buyFrom } from "./sales.ts";
 import { readTokenRequest, sendTestTokens } from "./test-tokens.ts";
 
@@ -27,11 +29,12 @@ function refuse(c: Context, { code, message, retryAfter }: Refusal) {
 interface Options {
   giveTokens?: typeof sendTestTokens;
   buy?: typeof buyFrom;
+  rates?: ReturnType<typeof createRates>;
   webSecret?: string;
   now?: () => number;
 }
 
-export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, webSecret, now }: Options = {}) {
+export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, rates = createRates(), webSecret, now }: Options = {}) {
   const app = new Hono<{ Bindings: Partial<HttpBindings>; Variables: { client: string } }>();
   const take = createLimits(now);
 
@@ -44,6 +47,12 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, 
   app.use("/api/*", bodyLimit({ maxSize: MAX_BODY, onError: (c) => refuse(c, new Refusal("INVALID_INPUT", "This request is too large.")) }));
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  app.get("/api/rates", async (c) => {
+    take("rates", c.var.client);
+    c.header("Cache-Control", "max-age=60");
+    return c.json(await shared("rates", rates));
+  });
 
   app.post("/api/bills", async (c) => {
     take("bills", c.var.client);

@@ -5,6 +5,7 @@ const HOUR = 60 * MINUTE;
 
 const LIMITS = {
   history: { max: 300, span: MINUTE, reason: "Too many requests." },
+  rates: { max: 60, span: MINUTE, reason: "Too many requests." },
   bills: { max: 30, span: MINUTE, reason: "Too many bills at once." },
   tokenRequests: { max: 30, span: MINUTE, reason: "Too many requests." },
   gifts: { max: 3, span: HOUR, reason: "You already got test tokens." },
