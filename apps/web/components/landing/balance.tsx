@@ -47,7 +47,7 @@ export function Balance() {
           <PriceRuler id="guess" min={lowest} max={highest} value={price} onChange={setPrice} />
         </div>
         <p className="mt-5 max-w-md text-sm text-text-secondary">
-          For $5 spent, with interest at {percent(market.rate)} a year. Below about ${(today * (1 - market.fall)).toFixed(2)} the pool can sell.
+          For $5 spent, with interest at {percent(market.rate)} a year in our test pool. Below about ${(today * (1 - market.fall)).toFixed(2)} the pool can sell.
         </p>
       </Reveal>
 
