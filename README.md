@@ -170,11 +170,11 @@ The test tokens come from one small wallet, so the API limits them to three gift
 
 **In the browser, without an install:**
 
-1. Open [keepsies-pay.vercel.app/home](https://keepsies-pay.vercel.app/home) and make a test wallet. Test assets arrive by themselves.
+1. Open [keepsies.online/home](https://keepsies.online/home) and make a test wallet. Test assets arrive by themselves.
 2. Choose **Scan to pay**, then **Try a sample shop**, and pay $5.
 3. Choose **Repay**, then **Repay with 46 XLM**. The number follows the price.
 
-To see the side of the shop, open [keepsies-pay.vercel.app/shop](https://keepsies-pay.vercel.app/shop) in another window, make a bill, and scan or click its QR code.
+To see the side of the shop, open [keepsies.online/shop](https://keepsies.online/shop) in another window, make a bill, and scan or click its QR code.
 
 **On your computer:** `npm install && cp apps/api/.env.example apps/api/.env && npm run dev`, with Docker running. It needs no key.
 
