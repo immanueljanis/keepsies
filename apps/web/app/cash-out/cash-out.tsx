@@ -51,7 +51,7 @@ export function CashOut() {
 
 function CashOutWith({ signer }: { signer: Signer }) {
   const { wallet, error } = useWallet(signer.address);
-  const pending = usePendingCashOut();
+  const pending = usePendingCashOut(signer.address);
   const [sent, setSent] = useState<Sent | null>(null);
   if (sent) return <PaidView kind="cash-out" to={SERVICE} note="" {...sent} />;
   if (!wallet) {
@@ -72,7 +72,7 @@ function CashOutWith({ signer }: { signer: Signer }) {
       request={pending}
       onSent={(next) => {
         setSent(next);
-        setPendingCashOut(null);
+        setPendingCashOut(signer.address, null);
       }}
     />
   );
@@ -128,7 +128,7 @@ function Start({ signer, wallet }: { signer: Signer; wallet: Wallet }) {
           block
           busy={busy && "One moment"}
           disabled={problem !== null}
-          onClick={() => run("open", async () => void (amount && setPendingCashOut(await openCashOut(signer, amount))))}
+          onClick={() => run("open", async () => void (amount && setPendingCashOut(signer.address, await openCashOut(signer, amount))))}
         >
           Continue
           <ArrowRight aria-hidden />
@@ -258,7 +258,7 @@ function Continue({ signer, wallet, request, onSent }: ContinueProps) {
             </Button>
           )}
           {step !== "waiting" && (
-            <Button variant={over ? "primary" : "secondary"} block disabled={busy !== null} onClick={() => setPendingCashOut(null)}>
+            <Button variant={over ? "primary" : "secondary"} block disabled={busy !== null} onClick={() => setPendingCashOut(signer.address, null)}>
               {over ? "Start a new cash out" : "Start over"}
             </Button>
           )}
