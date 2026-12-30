@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@keepsies/core": "0.1.0",
+    "@privy-io/react-auth": "^3.54.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@stellar/stellar-sdk": "^17.5.0",
