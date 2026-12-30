@@ -15,6 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { Screen } from "@/components/ui/screen";
 import { celebrate } from "@/components/ui/toaster";
 import { WalletGate } from "@/components/wallet-gate";
+import { useRates } from "@/lib/rates";
 import { useReceipt } from "@/lib/receipt";
 import { assetChoices, loanTerms } from "@/lib/screens";
 import { useAction, useWallet } from "@/lib/session";
@@ -94,6 +95,7 @@ function Paid({ bill, receipt, wallet, hash }: { bill: NamedBill; receipt: Recei
 
 function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedBill; wallet: Wallet; onPaid: (hash: string) => void }) {
   const { busy, error, run } = useAction();
+  const { yields, loan } = useRates();
   const options = keepOptions(wallet, bill.amount);
   const [chosen, setChosen] = useState(() => options.find(({ enough }) => enough)?.asset.contract);
   const [open, setOpen] = useState(false);
@@ -134,9 +136,9 @@ function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedB
       shop={shopOf(bill)}
       note={noteOf(bill)}
       amount={toNumber(bill.amount)}
-      choices={assetChoices(options)}
+      choices={assetChoices(options, yields)}
       chosen={option?.asset.contract}
-      terms={option ? loanTerms(wallet, option, bill.amount) : null}
+      terms={option ? loanTerms(wallet, option, bill.amount, { yields, loan }) : null}
       open={open}
       busy={busy && "Paying"}
       problem={error}

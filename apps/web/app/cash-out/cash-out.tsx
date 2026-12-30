@@ -7,7 +7,7 @@ import { messageOf, type Signer } from "@keepsies/core/chain.ts";
 import { dollars, parseDollars, toNumber } from "@keepsies/core/money.ts";
 import { keepOptions, spendable, type KeepOption, type Wallet } from "@keepsies/core/position.ts";
 import { Loading } from "@/components/app/loading";
-import { LoanReview } from "@/components/app/loan-review";
+import { LoanReview, monthRows } from "@/components/app/loan-review";
 import { PaidView } from "@/components/app/paid-view";
 import { StateCard } from "@/components/app/state-card";
 import { TopBar } from "@/components/app/top-bar";
@@ -24,8 +24,9 @@ import { Screen } from "@/components/ui/screen";
 import { Steps } from "@/components/ui/steps";
 import { celebrate } from "@/components/ui/toaster";
 import { WalletGate } from "@/components/wallet-gate";
-import { cost, units, usd } from "@/lib/format";
+import { units, usd } from "@/lib/format";
 import { setPendingCashOut, usePendingCashOut } from "@/lib/pending";
+import { useRates } from "@/lib/rates";
 import { assetChoices, loanTerms } from "@/lib/screens";
 import { useAction, useWallet } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,7 @@ function CashOutWith({ signer }: { signer: Signer }) {
 /** Step 1: the amount, and what it costs you. */
 function Start({ signer, wallet }: { signer: Signer; wallet: Wallet }) {
   const [text, setText] = useState("5");
+  const rates = useRates();
   const { busy, error, run } = useAction();
   const amount = parseDollars(text);
   const most = spendable(wallet);
@@ -92,7 +94,7 @@ function Start({ signer, wallet }: { signer: Signer; wallet: Wallet }) {
         ? `Choose ${dollars(most)} or less`
         : null;
   const option = amount !== null && !problem ? keepOptions(wallet, amount).find(({ enough }) => enough) : undefined;
-  const terms = option && amount !== null ? loanTerms(wallet, option, amount) : null;
+  const terms = option && amount !== null ? loanTerms(wallet, option, amount, rates) : null;
   return (
     <Screen
       header={header}
@@ -143,7 +145,7 @@ function Start({ signer, wallet }: { signer: Signer; wallet: Wallet }) {
               rows={[
                 { label: "You sell", value: "Nothing", good: true },
                 { label: "You lock", value: `${units(terms.locks)} ${terms.code}` },
-                { label: "Interest", value: `${cost((terms.amount * terms.rate) / 12)} a month` },
+                ...monthRows(terms),
                 { label: "You owe after", value: usd(terms.owedAfter) },
               ]}
             />
@@ -190,6 +192,7 @@ interface ContinueProps {
 /** Step 2: the form of the service, then the loan that pays it. */
 function Continue({ signer, wallet, request, onSent }: ContinueProps) {
   const { step, error: stepError } = useStep(request);
+  const rates = useRates();
   const { busy, error, run } = useAction();
   const amount = BigInt(request.amount);
   const options = keepOptions(wallet, amount);
@@ -236,7 +239,7 @@ function Continue({ signer, wallet, request, onSent }: ContinueProps) {
                 {SERVICE}
               </>
             }
-            terms={loanTerms(wallet, option, amount)}
+            terms={loanTerms(wallet, option, amount, rates)}
             action="Confirm"
             busy={busy && "Sending"}
             onConfirm={() => finish(option)}
@@ -272,7 +275,7 @@ function Continue({ signer, wallet, request, onSent }: ContinueProps) {
       {step === "waiting" && <StateCard icon={<Hourglass />} title="Working on it" note="The service has your dollars." />}
       {step === "done" && <StateCard icon={<Check />} title="This cash out is done" />}
       {step === "stopped" && <StateCard icon={<CircleSlash />} title="This cash out has ended" />}
-      {ready && <AssetPicker choices={assetChoices(options)} value={option?.asset.contract} onChange={setChosen} />}
+      {ready && <AssetPicker choices={assetChoices(options, rates.yields)} value={option?.asset.contract} onChange={setChosen} />}
       {ready && !option && <Notice title={`Start over with ${dollars(spendable(wallet))} or less`} />}
       <Problem text={error ?? stepError} />
     </Screen>

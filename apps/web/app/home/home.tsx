@@ -15,7 +15,8 @@ import { Notice } from "@/components/ui/notice";
 import { Screen } from "@/components/ui/screen";
 import { WalletGate } from "@/components/wallet-gate";
 import { useHistory } from "@/lib/history";
-import { assetRows } from "@/lib/screens";
+import { useRates } from "@/lib/rates";
+import { assetRows, bondIncome } from "@/lib/screens";
 import { requestTestTokens, useAction, useFirstGift, useWallet } from "@/lib/session";
 import { store, useStored } from "@/lib/store";
 
@@ -33,6 +34,7 @@ function Overview({ signer }: { signer: Signer }) {
   const giftComing = useFirstGift(signer.address);
   const hidden = useStored(HIDDEN) === "yes";
   const history = useHistory(signer);
+  const { yields, loan } = useRates();
   const owner = useOwner("buyer");
   const [open, setOpen] = useState(false);
   if (!wallet) {
@@ -71,6 +73,8 @@ function Overview({ signer }: { signer: Signer }) {
         </>
       }
       debt={toNumber(wallet.debt)}
+      income={bondIncome(wallet, yields)}
+      interest={toNumber(wallet.debt) * Math.max(wallet.interest, loan ?? 0)}
       level={safety(wallet).level}
       problem={failure ?? error}
       gift={hasTestAssets ? null : { busy: busy !== null || giftComing, get: getGift }}

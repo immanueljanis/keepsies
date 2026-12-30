@@ -9,7 +9,7 @@ import { Problem } from "@/components/problem";
 import { Screen } from "@/components/ui/screen";
 import { Status } from "@/components/ui/status";
 import { TestTag, Wordmark } from "@/components/ui/wordmark";
-import { units, usd } from "@/lib/format";
+import { cost, units, usd } from "@/lib/format";
 import { cn, place } from "@/lib/utils";
 import { GiftButton } from "./gift-button";
 import { TabBar } from "./tab-bar";
@@ -33,6 +33,9 @@ interface Props {
   spend: number;
   assets: AssetRow[];
   debt: number;
+  /** What the locked bonds pay in a year, and what the debt costs at the higher rate of our pool and mainnet, in dollars. */
+  income?: number;
+  interest?: number;
   level: keyof typeof LEVELS;
   problem?: string | null;
   gift?: { busy: boolean; get: () => void } | null;
@@ -90,7 +93,7 @@ function Sentence({ spend, assets, hidden }: { spend: number; assets: AssetRow[]
   );
 }
 
-export function HomeView({ spend, assets, debt, level, problem, gift, diary, privacy, account }: Props) {
+export function HomeView({ spend, assets, debt, income = 0, interest = 0, level, problem, gift, diary, privacy, account }: Props) {
   const hidden = privacy?.hidden ?? false;
   const total = assets.reduce((sum, { value }) => sum + value, 0);
   return (
@@ -129,16 +132,23 @@ export function HomeView({ spend, assets, debt, level, problem, gift, diary, pri
           </section>
           {(debt > 0 || assets.some(({ locked }) => locked > 0)) && (
             <section className="come-in flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-surface-raised py-3.5 pr-3.5 pl-5 [--at:3]">
-              <h2 className="flex flex-wrap items-baseline gap-x-2.5 text-xl font-medium tracking-tight">
-                {debt > 0 ? (
-                  <>
-                    You owe {usd(debt)}
-                    <Status tone={LEVELS[level].tone}>{LEVELS[level].label}</Status>
-                  </>
-                ) : (
-                  "Repaid, but still locked"
+              <div>
+                <h2 className="flex flex-wrap items-baseline gap-x-2.5 text-xl font-medium tracking-tight">
+                  {debt > 0 ? (
+                    <>
+                      You owe {usd(debt)}
+                      <Status tone={LEVELS[level].tone}>{LEVELS[level].label}</Status>
+                    </>
+                  ) : (
+                    "Repaid, but still locked"
+                  )}
+                </h2>
+                {debt > 0 && income > 0 && (
+                  <p className="mt-0.5 text-sm text-text-secondary">
+                    Your locked bonds pay {cost(income / 12)} a month{income > interest && ", more than the loan costs"}.
+                  </p>
                 )}
-              </h2>
+              </div>
               <ButtonLink href="/repay" size="sm" variant="soft">
                 {debt > 0 ? "Repay" : "Unlock"}
               </ButtonLink>

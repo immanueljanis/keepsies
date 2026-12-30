@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Check } from "lucide-react";
-import { units, usd } from "@/lib/format";
+import { percent, units, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AssetMark } from "./asset-mark";
 
@@ -12,6 +12,8 @@ export interface AssetChoice {
   locks: number;
   value: number;
   enough: boolean;
+  /** What a bond pays in a year, as a share. */
+  pays?: number;
 }
 
 interface Props {
@@ -26,7 +28,7 @@ export function AssetPicker({ choices, value, onChange }: Props) {
     <fieldset className="min-w-0">
       <legend className="mb-2.5 px-1 text-base text-text-secondary">What to keep</legend>
       <div className="flex flex-col gap-2">
-        {choices.map(({ id, code, locks, value: worth, enough }) => {
+        {choices.map(({ id, code, locks, value: worth, enough, pays }) => {
           const on = value === id && enough;
           return (
             <label
@@ -42,6 +44,7 @@ export function AssetPicker({ choices, value, onChange }: Props) {
               <span className="flex-1 text-sm text-text-secondary">
                 <b className="block text-base font-medium text-text-primary">{code}</b>
                 {enough ? "Locks" : "Needs"} {units(locks)}
+                {pays && <span className="text-status-positive">, pays {percent(pays)}</span>}
               </span>
               <span className="text-base font-medium">{usd(worth)}</span>
               <span

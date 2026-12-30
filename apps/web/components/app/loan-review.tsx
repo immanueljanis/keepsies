@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Explain } from "@/components/ui/explain";
-import { Rows } from "@/components/ui/rows";
+import { Rows, type Row } from "@/components/ui/rows";
 import { cost, percent, units, usd } from "@/lib/format";
 
 export interface LoanTerms {
@@ -9,9 +9,15 @@ export interface LoanTerms {
   locks: number;
   /** Yearly interest, as a share. */
   rate: number;
+  /** The same on mainnet, where a loan costs much more than in our test pool. */
+  mainnetRate?: number | null;
   owedAfter: number;
   /** How far prices can fall before the pool can sell, as a share. */
   fall: number;
+  /** What the asset pays in a year, as a share. Only a bond has it. */
+  pays?: number;
+  /** What is locked, in dollars. */
+  value?: number;
 }
 
 interface Props {
@@ -23,7 +29,14 @@ interface Props {
   onConfirm?: () => void;
 }
 
-export function LoanReview({ title, to, terms: { amount, code, locks, rate, owedAfter, fall }, action, busy, onConfirm }: Props) {
+/** What the loan costs in a month, next to what a locked bond pays meanwhile. */
+export const monthRows = ({ amount, rate, pays = 0, value = 0 }: LoanTerms): Row[] => [
+  ...(pays > 0 ? [{ label: "Your bond pays you", value: `${cost((value * pays) / 12)} a month`, good: true }] : []),
+  { label: pays > 0 ? "The loan costs" : "Interest", value: `${cost((amount * rate) / 12)} a month` },
+];
+
+export function LoanReview({ title, to, terms, action, busy, onConfirm }: Props) {
+  const { amount, code, locks, rate, mainnetRate, owedAfter, fall, pays = 0 } = terms;
   return (
     <div className="text-center">
       <h2 className="text-base text-text-secondary">{title}</h2>
@@ -40,7 +53,7 @@ export function LoanReview({ title, to, terms: { amount, code, locks, rate, owed
           rows={[
             { label: "You sell", value: "Nothing", good: true },
             { label: "Locked", value: `${units(locks)} ${code}` },
-            { label: "Interest", value: `${cost((amount * rate) / 12)} a month` },
+            ...monthRows(terms),
             { label: "You owe after", value: usd(owedAfter) },
           ]}
         />
@@ -49,7 +62,8 @@ export function LoanReview({ title, to, terms: { amount, code, locks, rate, owed
         {action}
       </Button>
       <Explain label="Loan. Can be sold if prices crash">
-        If prices fall {Math.floor(fall * 100)}% before you repay, the pool can sell what you locked. Interest is {percent(rate)} a year now.
+        If prices fall {Math.floor(fall * 100)}% before you repay, the pool can sell what you locked. Interest is {percent(rate)} a year in this test pool{mainnetRate ? `, and ${percent(mainnetRate)} on mainnet` : ""}.
+        {pays > 0 && ` ${code} pays ${percent(pays)} a year now, through its price. That price can also fall.`}
       </Explain>
     </div>
   );
