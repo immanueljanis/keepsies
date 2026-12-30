@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight, Bell } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 import { useVisibleFrame } from "@/lib/use-visible-frame";
 import { usd } from "@/lib/format";
 import type { Market } from "@/lib/sample";
@@ -42,8 +42,8 @@ const PAGES = [
     Art: Notes,
   },
   {
-    title: "Price drops? You hear it first.",
-    note: ({ warnAt }: Market) => `We warn you when you owe ${Math.round(warnAt * 100)}% of what is locked. Repay any time to stay safe.`,
+    title: "Price drops? You see it coming.",
+    note: ({ warnAt }: Market) => `Your Home warns you when you owe ${Math.round(warnAt * 100)}% of what is locked. Repay any time to stay safe.`,
     link: "See the app",
     href: "/home",
     look: "bg-accent text-accent-fg",
@@ -142,11 +142,11 @@ function Fall() {
       </dl>
       <div className="fall-note absolute top-26 right-0 flex items-center gap-3 rounded-3xl bg-surface-raised p-3 pr-5 text-text-primary shadow-2xl lg:top-28 lg:gap-4 lg:p-4 lg:pr-7">
         <span className="flex size-11 items-center justify-center rounded-2xl bg-blue text-accent-fg lg:size-14">
-          <Bell className="size-5 lg:size-6" />
+          <TriangleAlert className="size-5 lg:size-6" />
         </span>
         <span>
-          <span className="block text-base font-medium lg:text-xl">XLM is down</span>
-          <span className="block text-sm text-text-secondary lg:text-base">Time to repay some</span>
+          <span className="block text-base font-medium lg:text-xl">You owe {usd(SPENT)}</span>
+          <span className="block text-sm text-text-secondary lg:text-base">At risk. Repay soon</span>
         </span>
       </div>
     </Picture>
