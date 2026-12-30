@@ -127,14 +127,20 @@ export function HomeView({ spend, assets, debt, level, problem, gift, diary, pri
               )}
             </div>
           </section>
-          {debt > 0 && (
+          {(debt > 0 || assets.some(({ locked }) => locked > 0)) && (
             <section className="come-in flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-surface-raised py-3.5 pr-3.5 pl-5 [--at:3]">
               <h2 className="flex flex-wrap items-baseline gap-x-2.5 text-xl font-medium tracking-tight">
-                You owe {usd(debt)}
-                <Status tone={LEVELS[level].tone}>{LEVELS[level].label}</Status>
+                {debt > 0 ? (
+                  <>
+                    You owe {usd(debt)}
+                    <Status tone={LEVELS[level].tone}>{LEVELS[level].label}</Status>
+                  </>
+                ) : (
+                  "Repaid, but still locked"
+                )}
               </h2>
               <ButtonLink href="/repay" size="sm" variant="soft">
-                Repay
+                {debt > 0 ? "Repay" : "Unlock"}
               </ButtonLink>
             </section>
           )}
