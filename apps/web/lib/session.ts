@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Keypair } from "@stellar/stellar-sdk";
 import { balanceOf, getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
 import { TOKENS } from "@keepsies/core/config.ts";
 import { callApi, postJson } from "./api.ts";
-import { store, useStored } from "./store.ts";
+import { announce, store, subscribe, useStored } from "./store.ts";
 
 export type Role = "buyer" | "shop";
 const REFRESH_MS = 15_000;
@@ -27,8 +27,22 @@ export async function createTestWallet(role: Role): Promise<string> {
   const earlier = localStorage.getItem(testKey(role));
   if (earlier) return Keypair.fromSecret(earlier).publicKey();
   store(testKey(role), key.secret());
+  if (role === "buyer") void sendFirstGift(signer.address);
   return signer.address;
 }
+
+/** The new wallet that waits for its first test assets. A reload forgets it, and Home then offers the gift again. */
+let waiting: string | null = null;
+
+async function sendFirstGift(address: string) {
+  waiting = address;
+  announce();
+  await requestTestTokens(address, "assets").catch(() => null);
+  if (waiting === address) waiting = null;
+  announce();
+}
+
+export const useFirstGift = (address: string) => useSyncExternalStore(subscribe, () => waiting === address, () => false);
 
 export const forgetTestWallet = (role: Role) => store(testKey(role), null);
 
@@ -74,6 +88,12 @@ function usePolled<T>(address: string, read: (address: string) => Promise<T>) {
 
 export function useWallet(address: string) {
   const { value: wallet, error, refresh } = usePolled(address, getWallet);
+  const giftComing = useFirstGift(address);
+  const wasComing = useRef(giftComing);
+  useEffect(() => {
+    if (wasComing.current && !giftComing) void refresh();
+    wasComing.current = giftComing;
+  }, [giftComing, refresh]);
   return { wallet, error, refresh };
 }
 

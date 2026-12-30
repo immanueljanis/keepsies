@@ -16,7 +16,7 @@ import { Screen } from "@/components/ui/screen";
 import { WalletGate } from "@/components/wallet-gate";
 import { useHistory } from "@/lib/history";
 import { assetRows } from "@/lib/screens";
-import { requestTestTokens, useAction, useWallet } from "@/lib/session";
+import { requestTestTokens, useAction, useFirstGift, useWallet } from "@/lib/session";
 import { store, useStored } from "@/lib/store";
 
 const HIDDEN = "keepsies.hide-amounts";
@@ -30,6 +30,7 @@ export function Home() {
 function Overview({ signer }: { signer: Signer }) {
   const { wallet, error, refresh } = useWallet(signer.address);
   const { busy, error: failure, run } = useAction();
+  const giftComing = useFirstGift(signer.address);
   const hidden = useStored(HIDDEN) === "yes";
   const history = useHistory(signer);
   const owner = useOwner("buyer");
@@ -72,7 +73,7 @@ function Overview({ signer }: { signer: Signer }) {
       debt={toNumber(wallet.debt)}
       level={safety(wallet).level}
       problem={failure ?? error}
-      gift={hasTestAssets ? null : { busy: busy !== null, get: getGift }}
+      gift={hasTestAssets ? null : { busy: busy !== null || giftComing, get: getGift }}
       privacy={{ hidden, toggle: () => store(HIDDEN, hidden ? null : "yes") }}
       account={{ open, toggle: () => setOpen(!open), sheet: owner?.menu() }}
     />

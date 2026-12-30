@@ -41,7 +41,7 @@ export function WalletGate({ header, intro, centered, children }: Props) {
           <Wallet className="size-9" strokeWidth={1.5} />
         </span>
         <h2 className="text-3xl font-medium tracking-tight">First, a test wallet</h2>
-        <p className="max-w-64 text-base text-text-secondary">Free, with test XLM inside. It holds no real money.</p>
+        <p className="max-w-64 text-base text-text-secondary">Free, with test coins and bonds inside. It holds no real money.</p>
       </section>
       <Problem text={error} />
     </Screen>
