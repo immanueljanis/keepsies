@@ -3,13 +3,14 @@ import { execFileSync } from "node:child_process";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { newOrder } from "../bill.ts";
 import { finishCashOut } from "../cashout.ts";
-import { KeepsiesError, canReceiveDollars, getReceipt, getWallet, pay, prepareWallet, repayAll, send, type Signer } from "../chain.ts";
-import { TOKENS, UNIT, type TokenCode } from "../config.ts";
-import { lockFor, spendable, type Wallet } from "../position.ts";
+import { BLEND, KeepsiesError, canReceiveDollars, getReceipt, getWallet, invoke, pay, prepareWallet, repayAll, send, submitArgs, type Signer } from "../chain.ts";
+import { BLEND_POOL, TOKENS, UNIT, type TokenCode } from "../config.ts";
+import { lockFor, saleFor, spendable, type Wallet } from "../position.ts";
+import { acceptSale, offerSale } from "../sale.ts";
 
 const signerOf = (key: Keypair): Signer => ({ address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) });
 const treasury = signerOf(Keypair.fromSecret(execFileSync("stellar", ["keys", "secret", "keepsies-treasury"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()));
-const [buyer, shop, person, anchor, collector, kiosk] = Array.from({ length: 6 }, () => signerOf(Keypair.random()));
+const [buyer, shop, person, anchor, collector, kiosk, holder] = Array.from({ length: 7 }, () => signerOf(Keypair.random()));
 const rejects = async (run: () => Promise<unknown>, code: number) => {
   const error = await run().then(() => null, (reason) => reason);
   assert(error instanceof KeepsiesError, `expected code ${code}, got ${error}`);
@@ -21,6 +22,7 @@ const kept = (wallet: Wallet, code: string) => {
   return asset;
 };
 const { XLM, CETES, TESOURO } = TOKENS;
+const SUPPLY_COLLATERAL = 2;
 const COLLECTION = { XLM: 100n, CETES: 300n, TESOURO: 40n, USTRY: 20n, EURC: 20n, PYUSD: 20n, BTC: 1n, ETH: 1n } satisfies Partial<Record<TokenCode, bigint>>;
 const started = Date.now();
 const log = (text: string) => console.log(`${((Date.now() - started) / 1000).toFixed(0).padStart(3)}s  ${text}`);
@@ -105,8 +107,37 @@ async function cashingOut() {
   log(`a cash-out tapped in two tabs and retried twice borrows and sends once, tx ${sent}`);
 }
 
+/** A wallet without dollars repays with a part of what it locked. No offer works twice, and nobody can change its amounts. */
+async function sellingToRepay() {
+  const wallet = await getWallet(holder.address);
+  const bill = { payee: treasury.address, amount: 5n * UNIT, order: newOrder() };
+  await pay(holder, bill, XLM.contract, lockFor(wallet, kept(wallet, "XLM"), bill.amount));
+  const owing = await getWallet(holder.address);
+  assert.equal(owing.dollars, 0n);
+  const sales = saleFor(owing)!;
+  const [offer, spare] = await Promise.all([1, 2].map(() => offerSale(treasury, holder.address, owing.debt, sales)));
+  const changed = { ...offer, sells: offer.sells.map((sell) => ({ ...sell, amount: (BigInt(sell.amount) - 1n).toString() })) };
+  await assert.rejects(acceptSale(holder, owing, changed), /Auth/);
+  await send(treasury, [Operation.payment({ destination: holder.address, asset: CETES.asset, amount: "300" })]);
+  const user = holder.address;
+  await invoke(holder, BLEND_POOL, "submit", ...submitArgs(user, user, [[SUPPLY_COLLATERAL, CETES.contract, 300n * UNIT], [BLEND.withdrawCollateral, XLM.contract, 2n ** 86n]]));
+  await rejects(() => acceptSale(holder, owing, offer), 1217);
+  await invoke(holder, BLEND_POOL, "submit", ...submitArgs(user, user, [[SUPPLY_COLLATERAL, XLM.contract, kept(owing, "XLM").saved + 10n], [BLEND.withdrawCollateral, CETES.contract, 2n ** 86n]]));
+  log("an offer fails when the asset was taken out before");
+  const sold = await acceptSale(holder, owing, offer);
+  await assert.rejects(acceptSale(holder, owing, offer), /Auth/);
+  await rejects(() => acceptSale(holder, owing, spare), 1219);
+  const after = await getWallet(holder.address);
+  assert.equal(after.debt, 0n);
+  const left = kept(owing, "XLM").saved - sales[0].amount;
+  assert(kept(after, "XLM").saved >= left - 10n && kept(after, "XLM").saved <= left + 10n);
+  await repayAll(holder);
+  assert.equal(kept(await getWallet(holder.address), "XLM").saved, 0n);
+  log(`${Number(sales[0].amount) / 1e7} XLM sold repays 5 USDC and unlocks the rest, tx ${sold}`);
+}
+
 assert.equal(await canReceiveDollars(shop.address), false);
-await Promise.all([buyer, shop, person, anchor, collector, kiosk].map(prepareWallet));
+await Promise.all([buyer, shop, person, anchor, collector, kiosk, holder].map(prepareWallet));
 await prepareWallet(shop);
 assert.equal(await canReceiveDollars(shop.address), true);
 await send(treasury, [
@@ -116,6 +147,7 @@ await send(treasury, [
   Operation.payment({ destination: collector.address, asset: TOKENS.USDC.asset, amount: "9" }),
   ...Object.entries(COLLECTION).slice(1).map(([code, amount]) => Operation.payment({ destination: collector.address, asset: TOKENS[code as TokenCode].asset, amount: String(amount) })),
 ]);
-log("six new wallets are ready");
+log("seven new wallets are ready");
 await Promise.all([shopping(), cashingOut(), payingWithEverything()]);
+await sellingToRepay();
 process.exit(0);
