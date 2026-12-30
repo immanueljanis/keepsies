@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { repayAll, type Signer } from "@keepsies/core/chain.ts";
+import { getWallet, repayAll, type Signer } from "@keepsies/core/chain.ts";
+import { MOST_PER_SALE } from "@keepsies/core/config.ts";
 import { dollars, toNumber } from "@keepsies/core/money.ts";
-import { missingToRepay, safety, type Wallet } from "@keepsies/core/position.ts";
+import { missingToRepay, safety, saleFor, type Sale, type Wallet } from "@keepsies/core/position.ts";
+import { acceptSale, type SaleOffer } from "@keepsies/core/sale.ts";
 import type { AssetRow } from "@/components/app/home-view";
 import { Loading } from "@/components/app/loading";
 import { StateCard } from "@/components/app/state-card";
@@ -14,11 +16,13 @@ import { TransactionLink } from "@/components/transaction-link";
 import { AssetMark } from "@/components/ui/asset-mark";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Done } from "@/components/ui/done";
+import { Explain } from "@/components/ui/explain";
 import { LeadCard } from "@/components/ui/lead-card";
 import { Usd } from "@/components/ui/money";
 import { Rows } from "@/components/ui/rows";
 import { Screen } from "@/components/ui/screen";
 import { WalletGate } from "@/components/wallet-gate";
+import { callApi, postJson } from "@/lib/api";
 import { percent, units } from "@/lib/format";
 import { assetRows } from "@/lib/screens";
 import { requestTestTokens, useAction, useWallet } from "@/lib/session";
@@ -28,10 +32,31 @@ interface Repaid {
   hash: string;
   /** Unknown when the wallet could not be read before repaying. */
   before: Wallet | null;
+  sales: Sale[];
+  /** After a sale the rest comes back in a second transaction, which can fail on its own. */
+  stillLocked: boolean;
 }
 
 const header = <TopBar title="Repay" />;
-const lockedIn = (wallet: Wallet | null) => (wallet ? assetRows(wallet).filter(({ locked }) => locked > 0) : []);
+const amountOf = ({ asset, amount }: Sale) => toNumber(amount, asset.decimals);
+const soldText = (sale: Sale) => `${units(amountOf(sale))} ${sale.asset.code}`;
+
+/** What is locked, without the part that is sold to repay. */
+function lockedIn(wallet: Wallet | null, sales: Sale[] = []): AssetRow[] {
+  const sold = new Map(sales.map((sale) => [sale.asset.contract, amountOf(sale)]));
+  return wallet ? assetRows(wallet).map((row) => ({ ...row, locked: row.locked - (sold.get(row.id) ?? 0) })).filter(({ locked }) => locked > 0) : [];
+}
+
+async function unlockRest(signer: Signer): Promise<void> {
+  const { kept } = await getWallet(signer.address);
+  if (kept.some(({ saved }) => saved > 0n)) await repayAll(signer);
+}
+
+function noteOf({ before, sales, stillLocked }: Repaid): string {
+  if (stillLocked) return "The rest is still locked. Unlock it now.";
+  if (sales.length === 0) return before?.debt === 0n ? "It is back in your wallet." : "Everything you locked is back.";
+  return lockedIn(before, sales).length > 0 ? "The rest is back in your wallet." : "Everything you locked was sold.";
+}
 
 export function Repay() {
   return <WalletGate header={header}>{(signer) => <RepayWith signer={signer} />}</WalletGate>;
@@ -42,12 +67,21 @@ function RepayWith({ signer }: { signer: Signer }) {
   const { busy, error: failure, run } = useAction();
   const [repaid, setRepaid] = useState<Repaid | null>(null);
 
-  if (repaid) return <Success {...repaid} />;
+  if (repaid) return <Success {...repaid} onUnlock={() => setRepaid(null)} />;
   if (!wallet && !error) return <Loading header={header} label="Loading your wallet" />;
 
   const repay = () =>
     run("repay", async () => {
-      setRepaid({ hash: await repayAll(signer), before: wallet });
+      setRepaid({ hash: await repayAll(signer), before: wallet, sales: [], stillLocked: false });
+      await refresh();
+    });
+  const sell = (from: Wallet, sales: Sale[]) =>
+    run("sell", async () => {
+      const offer = await callApi<SaleOffer>("/api/sales", postJson({ address: signer.address }), "Nobody could buy this right now. Try again.");
+      const hash = await acceptSale(signer, from, offer);
+      const stillLocked = await unlockRest(signer).then(() => false, () => true);
+      const sold = sales.map((sale, i) => ({ ...sale, amount: BigInt(offer.sells[i].amount) }));
+      setRepaid({ hash, before: from, sales: sold, stillLocked });
       await refresh();
     });
   const getDollars = () =>
@@ -58,6 +92,8 @@ function RepayWith({ signer }: { signer: Signer }) {
   const locked = lockedIn(wallet);
   const missing = wallet ? missingToRepay(wallet) : 0n;
   const nothing = wallet !== null && locked.length === 0;
+  const sales = wallet && missing > 0n && wallet.debt <= MOST_PER_SALE ? saleFor(wallet) : null;
+  const unlocking = wallet?.debt === 0n;
 
   return (
     <Screen
@@ -80,43 +116,61 @@ function RepayWith({ signer }: { signer: Signer }) {
             Back home
           </ButtonLink>
         ) : missing > 0n ? (
-          <Button block busy={busy && "Sending test dollars"} onClick={getDollars}>
-            Get free test dollars
-          </Button>
+          <>
+            {wallet && sales && (
+              <Button block busy={busy === "sell" && "Selling and repaying"} disabled={busy !== null} onClick={() => sell(wallet, sales)}>
+                Repay with {sales.length === 1 ? soldText(sales[0]) : "what you locked"}
+              </Button>
+            )}
+            <Button variant={sales ? "secondary" : "primary"} block busy={busy === "dollars" && "Sending test dollars"} disabled={busy !== null} onClick={getDollars}>
+              Get free test dollars
+            </Button>
+          </>
         ) : (
-          <Button block busy={busy && "Repaying"} onClick={repay}>
-            Repay everything
+          <Button block busy={busy && (unlocking ? "Unlocking the rest" : "Repaying")} onClick={repay}>
+            {unlocking ? "Unlock everything" : "Repay everything"}
           </Button>
         )
       }
     >
       {nothing && <StateCard icon={<Check />} title="Nothing to repay" note="Nothing of yours is locked." />}
-      {wallet && !nothing && <Terms wallet={wallet} locked={locked} missing={missing} />}
+      {wallet && !nothing && <Terms wallet={wallet} sales={sales ?? []} missing={missing} />}
       <Problem text={failure ?? error} />
     </Screen>
   );
 }
 
-function Success({ hash, before }: Repaid) {
+function Success({ onUnlock, ...repaid }: Repaid & { onUnlock: () => void }) {
+  const { hash, before, sales, stillLocked } = repaid;
   return (
     <Done
-      title="Repaid and unlocked"
-      figure={before ? <Usd value={toNumber(before.debt)} className="figure-lg" /> : null}
-      note="Everything you locked is back."
-      rows={lockedIn(before).map(({ code, locked }) => ({ label: "Unlocked", value: `${units(locked)} ${code}`, good: true }))}
+      title={before?.debt === 0n ? "Unlocked" : stillLocked || lockedIn(before, sales).length === 0 ? "Repaid" : "Repaid and unlocked"}
+      figure={before && before.debt > 0n ? <Usd value={toNumber(before.debt)} className="figure-lg" /> : null}
+      note={noteOf(repaid)}
+      rows={[
+        ...sales.map((sale) => ({ label: `Sold ${sale.asset.code}`, value: soldText(sale) })),
+        ...lockedIn(before, sales).map(({ code, locked }) => ({ label: `${stillLocked ? "Locked" : "Unlocked"} ${code}`, value: `${units(locked)} ${code}`, good: !stillLocked })),
+      ]}
       footer={
         <>
           <TransactionLink hash={hash} className="self-center" />
-          <ButtonLink href="/home" block>
-            Done
-          </ButtonLink>
+          {stillLocked ? (
+            <Button block onClick={onUnlock}>
+              Unlock the rest
+            </Button>
+          ) : (
+            <ButtonLink href="/home" block>
+              Done
+            </ButtonLink>
+          )}
         </>
       }
     />
   );
 }
 
-function Terms({ wallet, locked, missing }: { wallet: Wallet; locked: AssetRow[]; missing: bigint }) {
+function Terms({ wallet, sales, missing }: { wallet: Wallet; sales: Sale[]; missing: bigint }) {
+  const locked = lockedIn(wallet, sales);
   const { level, percent: share, fall } = safety(wallet);
   return (
     <>
@@ -129,10 +183,17 @@ function Terms({ wallet, locked, missing }: { wallet: Wallet; locked: AssetRow[]
           ]}
         />
       </div>
-      {locked.length > 0 && (
+      {locked.length + sales.length > 0 && (
         <section className="rounded-3xl bg-surface-raised p-4">
-          <h2 className="sr-only">You unlock</h2>
+          <h2 className="sr-only">What happens to your assets</h2>
           <ul className="flex flex-col gap-3">
+            {sales.map((sale) => (
+              <li key={sale.asset.contract} className="flex items-center gap-3 text-base">
+                <AssetMark code={sale.asset.code} />
+                <span className="flex-1 text-text-secondary">You sell</span>
+                <b className="font-medium">{soldText(sale)}</b>
+              </li>
+            ))}
             {locked.map(({ id, code, locked: amount }) => (
               <li key={id} className="flex items-center gap-3 text-base">
                 <AssetMark code={code} />
@@ -157,6 +218,11 @@ function Terms({ wallet, locked, missing }: { wallet: Wallet; locked: AssetRow[]
             </>
           )}
         </section>
+      )}
+      {sales.length > 0 && (
+        <Explain label="Sold at the current price">
+          The price comes from Stellar mainnet. On testnet our own test wallet buys it. If the price moves, you sell at most 2% more. With dollars you sell nothing.
+        </Explain>
       )}
     </>
   );
