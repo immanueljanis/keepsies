@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Ticket } from "lucide-react";
 import type { Signer } from "@keepsies/core/chain.ts";
+import { stillKept } from "@keepsies/core/history.ts";
 import { TabBar } from "@/components/app/tab-bar";
 import { TopBar } from "@/components/app/top-bar";
 import { HistoryList } from "@/components/history-list";
@@ -26,7 +27,8 @@ function History({ signer }: { signer: Signer }) {
   const { wallet } = useWallet(signer.address);
   const [id, setId] = useState<string | null>(null);
   const { items, loaded, error } = history;
-  const shown = items.find((item) => item.id === id) ?? items.find(({ kept }) => kept);
+  const comparable = stillKept(items);
+  const shown = comparable.find((item) => item.id === id) ?? comparable[0];
 
   return (
     <Screen
@@ -45,7 +47,7 @@ function History({ signer }: { signer: Signer }) {
         </section>
       )}
       {!loaded && !error && <div role="status" aria-label="Loading" className="well h-60 animate-pulse rounded-3xl" />}
-      {items.length > 0 && <HistoryList items={items} more={history.more} chosen={shown?.id} onChoose={setId} />}
+      {items.length > 0 && <HistoryList items={items} more={history.more} comparable={comparable} chosen={shown?.id} onChoose={setId} />}
     </Screen>
   );
 }

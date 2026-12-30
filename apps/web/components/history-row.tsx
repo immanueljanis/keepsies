@@ -1,4 +1,4 @@
-import { ArrowUpRight, Banknote, HandCoins, Lock, LockOpen, Store, Undo2 } from "lucide-react";
+import { ArrowUpRight, Banknote, Coins, HandCoins, Lock, LockOpen, Store, Undo2 } from "lucide-react";
 import type { AssetAmount, HistoryItem } from "@keepsies/core/history.ts";
 import { shortAddress, toNumber } from "@keepsies/core/money.ts";
 import { AssetMark } from "@/components/ui/asset-mark";
@@ -18,15 +18,16 @@ const ROW = "flex min-w-0 flex-1 items-center gap-4 py-3 text-left";
 const ARROW = "size-5 text-text-secondary transition duration-200 ease-soft";
 const assetText = ({ code, decimals, amount }: AssetAmount) => `${units(toNumber(BigInt(amount), decimals))} ${code}`;
 
-export function titleOf({ kind, party, shop, note }: HistoryItem): string {
+export function titleOf({ kind, amount, party, shop, note }: HistoryItem): string {
   if (kind === "cash_out") return "Cash out";
-  if (kind === "repaid") return "Repaid";
+  if (kind === "repaid") return amount === "0" ? "Unlocked" : "Repaid";
   if (kind === "received") return note || "Payment";
   return shop || shortAddress(party!);
 }
 
-function detailOf({ kind, kept, returned, party, note }: HistoryItem): string {
+function detailOf({ kind, kept, returned, sold, party, note }: HistoryItem): string {
   if (kind === "received") return `From ${shortAddress(party!)}`;
+  if (sold.length > 0) return `${sold.map(assetText).join(", ")} sold`;
   if (returned.length > 0) return `${returned.map(assetText).join(", ")} back`;
   return kept ? `${assetText(kept)} locked` : (note ?? "");
 }
@@ -35,12 +36,14 @@ interface Props {
   item: HistoryItem;
   /** The place in line when the page comes in. */
   at: number;
+  /** Its asset is still kept, so keeping can be compared with a sale. */
+  comparable?: boolean;
   chosen?: boolean;
   /** With something to choose, the row chooses and only the arrow leaves the page. */
   onChoose?: (id: string) => void;
 }
 
-export function HistoryRow({ item, at, chosen = false, onChoose }: Props) {
+export function HistoryRow({ item, at, comparable = false, chosen = false, onChoose }: Props) {
   const link = { href: transactionLink(item.hash), target: "_blank", rel: "noreferrer" };
   return (
     <li
@@ -52,7 +55,7 @@ export function HistoryRow({ item, at, chosen = false, onChoose }: Props) {
     >
       {onChoose ? (
         <>
-          {item.kept ? (
+          {comparable ? (
             <button type="button" aria-pressed={chosen} onClick={() => onChoose(item.id)} className={ROW}>
               <Line item={item} />
             </button>
@@ -79,11 +82,11 @@ export function HistoryRow({ item, at, chosen = false, onChoose }: Props) {
 }
 
 function Line({ item, slides = false }: { item: HistoryItem; slides?: boolean }) {
-  const { kind, kept, returned } = item;
+  const { kind, kept, returned, sold, amount } = item;
   const Icon = ICONS[kind];
   const back = returned.length > 0;
-  const asset = back ? returned[0] : kept;
-  const State = back ? LockOpen : Lock;
+  const asset = returned[0] ?? sold[0] ?? kept;
+  const State = back ? LockOpen : sold.length > 0 ? Coins : Lock;
   return (
     <>
       <span aria-hidden className={cn("relative flex size-13 shrink-0 items-center justify-center rounded-full", MARK[kind])}>
@@ -100,7 +103,7 @@ function Line({ item, slides = false }: { item: HistoryItem; slides?: boolean })
       <span className={cn("text-right", slides && "transition duration-200 ease-soft @3xl:group-hover/row:-translate-x-8")}>
         <b className="block text-xl font-medium tracking-tight tabular-nums">
           {kind === "received" && "+"}
-          {usd(toNumber(BigInt(item.amount)))}
+          {amount !== "0" && usd(toNumber(BigInt(amount)))}
         </b>
         <time dateTime={item.at} className="mt-0.5 block text-sm text-text-secondary tabular-nums">
           {time(item.at)}
