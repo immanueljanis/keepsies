@@ -6,6 +6,8 @@ export const KEEPSIES = "CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V
 export const BLEND_POOL = "CDVRAT5PUH4UZXECCJXHYVIX57FN2GDX7554WCIJPUD2BB5QL2KLUIUM";
 
 export const UNIT = 10_000_000n;
+/** The largest debt that our test wallet repays in a sale. */
+export const MOST_PER_SALE = 100n * UNIT;
 
 /** The wallet that made the test copies, the test pool and its price oracle. It gives the test tokens, and it is the sample shop. */
 export const TREASURY = "GAUEOFBHARTDH7RIJIJDVVNMJEIUEA6U3TV7ZC73KFLKFN5YC4SPJESM";

@@ -21,7 +21,7 @@ import { REPAY_MARGIN, borrowRate, canLock, ceilDiv, missingToRepay, weightOf, t
 import { shared } from "./shared.ts";
 
 const RATE_SCALE = 1_000_000_000_000n;
-const BLEND = { withdrawCollateral: 3, repay: 5 };
+export const BLEND = { withdrawCollateral: 3, repay: 5 };
 const NO_ACCOUNT = 6;
 const NO_TRUSTLINE = 13;
 const VALID_SECONDS = 60;
@@ -60,6 +60,8 @@ const REASONS: Record<number, string> = {
   1206: "The lending pool is paused. Try again later.",
   1207: "The lending pool is low on dollars. Try a smaller amount.",
   1210: "There is no fresh price right now. Try again later.",
+  1217: "What you locked just changed. Check the new amount and try again.",
+  1219: "This debt is already repaid.",
   10: "Your balance is too low. Try a smaller amount.",
   13: "The shop cannot receive USDC yet. Ask them to turn it on.",
 };
@@ -71,7 +73,7 @@ function toError(detail: string): KeepsiesError {
 }
 
 export const address = (value: string) => new Address(value).toScVal();
-const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
+export const i128 = (value: bigint) => nativeToScVal(value, { type: "i128" });
 const order = (hex: string) => xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
 
 interface Network {
@@ -327,21 +329,26 @@ export function getReceipt(bill: Bill): Promise<Receipt | null> {
   return read<Receipt | null>(KEEPSIES, "receipt", address(bill.payee), order(bill.order), i128(bill.amount));
 }
 
-export async function repayAll(signer: Signer): Promise<string> {
-  const position = await getPosition(signer.address);
-  if (missingToRepay(position) > 0n) throw new KeepsiesError("You need more dollars to repay. Get free test dollars first.", null);
-  const request = (type: number, contract: string, amount: bigint) =>
+export type PoolRequest = [type: number, contract: string, amount: bigint];
+
+/** The arguments of one call to the pool: `payer` pays what goes in and gets what comes out. */
+export function submitArgs(owner: string, payer: string, requests: PoolRequest[]): xdr.ScVal[] {
+  const request = ([type, contract, amount]: PoolRequest) =>
     xdr.ScVal.scvMap(
       Object.entries({ address: address(contract), amount: i128(amount), request_type: xdr.ScVal.scvU32(type) }).map(
         ([key, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val }),
       ),
     );
-  const requests = [];
-  if (position.debt > 0n) requests.push(request(BLEND.repay, TOKENS.USDC.contract, position.debt + REPAY_MARGIN));
-  for (const contract of position.locked.keys()) requests.push(request(BLEND.withdrawCollateral, contract, EVERYTHING));
+  return [address(owner), address(payer), address(payer), xdr.ScVal.scvVec(requests.map(request))];
+}
+
+export async function repayAll(signer: Signer): Promise<string> {
+  const position = await getPosition(signer.address);
+  if (missingToRepay(position) > 0n) throw new KeepsiesError("You need more dollars to repay. Get free test dollars first.", null);
+  const requests: PoolRequest[] = [...position.locked.keys()].map((contract) => [BLEND.withdrawCollateral, contract, EVERYTHING]);
+  if (position.debt > 0n) requests.unshift([BLEND.repay, TOKENS.USDC.contract, position.debt + REPAY_MARGIN]);
   if (requests.length === 0) throw new KeepsiesError("You owe nothing. Scan a shop to spend.", null);
-  const user = address(signer.address);
-  return invoke(signer, BLEND_POOL, "submit", user, user, user, xdr.ScVal.scvVec(requests));
+  return invoke(signer, BLEND_POOL, "submit", ...submitArgs(signer.address, signer.address, requests));
 }
 
 export async function prepareWallet(signer: Signer): Promise<void> {
