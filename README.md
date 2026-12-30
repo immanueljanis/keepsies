@@ -47,7 +47,11 @@ The shop gets the full price and carries no debt. It needs no account:
 
 A shop with a Keepsies wallet sees its balance and its purchases, and withdraws everything to its own Stellar wallet with one form.
 
+A shop can type its price in rupiah, Mexican or Philippine pesos, reais or euros. The bill is always in USDC, rounded up to the next cent, and it repeats the local price for the buyer. If that price does not fit the dollars, Keepsies warns the buyer.
+
 Keepsies cannot send a memo, so it refuses an address that asks for one, as many exchanges do.
+
+**A locked bond keeps paying you.** To spend $5 you lock about $17. On 30 December 2026 one year of that paid $0.92 on CETES, $2.02 on TESOURO and $0.63 on USTRY, and the loan cost $0.35 at the rate of Blend on mainnet. Keepsies shows both numbers before you pay. The rates change every day, and CETES and TESOURO also move with the peso and the real.
 
 Keepsies also says when a sale would have been better. A loan costs interest, and the pool can sell what you locked if its price falls too far.
 
@@ -59,7 +63,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | [Blend v2](https://docs.blend.capital/) | The lending pool and its price oracle. Repayment goes directly to Blend, so the Keepsies contract cannot block it. |
 | Soroban authorization | To repay without dollars, a buyer signs a permission for one exact call to the pool. That call pays the debt and gives the buyer the sold part, so both happen or neither. The app checks the amounts before you sign. |
 | Stellar assets | Circle's test USDC, two Etherfuse sandbox bonds and our test copies of the other assets. |
-| [Reflector](https://reflector.network/) | The API reads its prices on Stellar mainnet and copies them to the test pool every ten minutes. |
+| [Reflector](https://reflector.network/) | The API reads its prices on Stellar mainnet and copies them to the test pool every ten minutes. It also gives the exchange rates of the shop page, except the rupiah, which comes from the European Central Bank. |
 | SEP-7 and SEP-29 | Reads the payment QR codes of Stellar wallets and respects addresses that need a memo. |
 | SEP-10 and SEP-24 | Wallet sign-in and withdrawal with a cash-out service. |
 
@@ -161,6 +165,7 @@ The test tokens come from one small wallet, so the API limits them to three gift
 - Everything runs on Stellar testnet. No real money moves.
 - The lending pool is our own copy of Blend v2 on testnet, made from the contracts that Blend published. We lent the dollars in it. A pool of other people would set its own assets and limits.
 - USDC, CETES and TESOURO are the test tokens of Circle and Etherfuse. USTRY, EURC, PYUSD, BTC and ETH are test copies that we made. They are worth nothing.
+- Our test copies pay nothing by themselves. The bond rates on screen are what Etherfuse pays on the real bonds today, and the test price follows the real one. The test pool charges less interest than mainnet, so in the app the loan looks cheaper than on the front page.
 - The prices are real. Our API copies them from mainnet, so on testnet you have to trust us for them. On mainnet the pool reads its oracle itself.
 - When you repay with a part of what you locked, our own test wallet buys it at the mainnet price. The open market on testnet has no real prices. On mainnet a market maker or an exchange would take that place.
 - A test wallet is a key in the browser. If you continue with Google, [Privy](https://privy.io) holds the key. Shops cannot use Google yet: they use a test wallet or their own address.
