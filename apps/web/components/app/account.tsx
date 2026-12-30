@@ -1,4 +1,4 @@
-import { ArrowUpRight, Globe, PencilLine } from "lucide-react";
+import { ArrowUpRight, Globe } from "lucide-react";
 import { shortAddress } from "@keepsies/core/money.ts";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { accountLink } from "@/lib/explorer";
@@ -9,15 +9,15 @@ interface Props {
   side: Side;
   title: string;
   address: string;
-  /** Lets a shop choose another name or wallet. */
-  onLeave?: () => void;
+  /** Another shop, another wallet, or the way out. */
+  step?: { label: string; icon: React.ReactNode; run: () => void };
   compact?: boolean;
   /** Leaves out the way to the other side, where the menu beside it has one. */
   short?: boolean;
 }
 
 /** Big buttons for the phone sheet, or a small list for the menu in a wide window. */
-export function Account({ side, title, address, onLeave, compact = false, short = false }: Props) {
+export function Account({ side, title, address, step, compact = false, short = false }: Props) {
   const look = {
     variant: "soft",
     block: true,
@@ -36,10 +36,10 @@ export function Account({ side, title, address, onLeave, compact = false, short 
           {other.label}
         </ButtonLink>
       )}
-      {onLeave && (
-        <Button onClick={onLeave} {...look}>
-          <PencilLine aria-hidden />
-          Change shop
+      {step && (
+        <Button onClick={step.run} {...look}>
+          {step.icon}
+          {step.label}
         </Button>
       )}
       <ButtonLink href={accountLink(address)} target="_blank" rel="noreferrer" {...look}>
