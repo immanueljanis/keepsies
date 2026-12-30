@@ -163,7 +163,7 @@ The test tokens come from one small wallet, so the API limits them to three gift
 - USDC, CETES and TESOURO are the test tokens of Circle and Etherfuse. USTRY, EURC, PYUSD, BTC and ETH are test copies that we made. They are worth nothing.
 - The prices are real. Our API copies them from mainnet, so on testnet you have to trust us for them. On mainnet the pool reads its oracle itself.
 - When you repay with a part of what you locked, our own test wallet buys it at the mainnet price. The open market on testnet has no real prices. On mainnet a market maker or an exchange would take that place.
-- The Keepsies wallets are test keys in the browser. Google login will replace them.
+- A test wallet is a key in the browser. If you continue with Google, [Privy](https://privy.io) holds the key. Shops cannot use Google yet: they use a test wallet or their own address.
 - The cash-out service is Stellar's test anchor. It follows the real steps but pays no cash.
 
 ## How to run
@@ -179,7 +179,7 @@ To see the side of the shop, open [keepsies.online/shop](https://keepsies.online
 **On your computer:** `npm install && cp apps/api/.env.example apps/api/.env && npm run dev`, with Docker running. It needs no key.
 
 1. Install Node 24.2 or later and Docker, then run `npm install`.
-2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens and the sale of locked assets are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer.
+2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens and the sale of locked assets are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer. The Google button shows only if `apps/web/.env.local` has a `NEXT_PUBLIC_PRIVY_APP_ID`.
 3. Run `npm run dev` and open `http://localhost:3000`. It starts PostgreSQL, the API on port 4000 and the web app.
 
 | Command | What it does |
