@@ -5,19 +5,26 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { balanceOf, getWallet, messageOf, prepareWallet, type Signer } from "@keepsies/core/chain.ts";
 import { TOKENS } from "@keepsies/core/config.ts";
 import { callApi, postJson } from "./api.ts";
+import { googleSigner, useGoogle } from "./google.ts";
 import { announce, store, subscribe, useStored } from "./store.ts";
 
 export type Role = "buyer" | "shop";
 const REFRESH_MS = 15_000;
 const testKey = (role: Role) => `keepsies.test-key.${role}`;
 
+export const hasTestWallet = () => localStorage.getItem(testKey("buyer")) !== null;
+
 export function useSigner(role: Role): Signer | null {
   const secret = useStored(testKey(role));
+  const google = useGoogle();
+  const address = role === "buyer" ? google.address : null;
+  const signingIn = role === "buyer" && google.step !== null;
   return useMemo(() => {
-    if (!secret) return null;
+    if (address) return googleSigner(address);
+    if (!secret || signingIn) return null;
     const key = Keypair.fromSecret(secret);
     return { address: key.publicKey(), signHash: async (hash) => key.sign(Buffer.from(hash)) };
-  }, [secret]);
+  }, [secret, address, signingIn]);
 }
 
 export async function createTestWallet(role: Role): Promise<string> {
@@ -34,7 +41,7 @@ export async function createTestWallet(role: Role): Promise<string> {
 /** The new wallet that waits for its first test assets. A reload forgets it, and Home then offers the gift again. */
 let waiting: string | null = null;
 
-async function sendFirstGift(address: string) {
+export async function sendFirstGift(address: string) {
   waiting = address;
   announce();
   await requestTestTokens(address, "assets").catch(() => null);
@@ -43,8 +50,6 @@ async function sendFirstGift(address: string) {
 }
 
 export const useFirstGift = (address: string) => useSyncExternalStore(subscribe, () => waiting === address, () => false);
-
-export const forgetTestWallet = (role: Role) => store(testKey(role), null);
 
 export async function requestTestTokens(address: string, kind: "assets" | "dollars"): Promise<{ asset: string; amount: string }[]> {
   const answer = await callApi<{ sent: { asset: string; amount: string }[] }>("/api/test-tokens", postJson({ address, kind }), "Test tokens did not arrive. Try again.");

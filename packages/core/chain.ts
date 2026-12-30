@@ -356,7 +356,7 @@ export async function prepareWallet(signer: Signer): Promise<void> {
   if ((await held(TOKENS.XLM.contract)) === null) {
     await server.fundAddress(signer.address).catch(() => null);
     for (let tries = 0; (await held(TOKENS.XLM.contract)) === null; tries++) {
-      if (tries === FUNDING_TRIES) throw new KeepsiesError("Could not set up the test wallet. Try again.", null);
+      if (tries === FUNDING_TRIES) throw new KeepsiesError("Could not set up the wallet. Try again.", null);
       await pause(1000);
     }
   }
