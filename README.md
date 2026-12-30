@@ -10,6 +10,7 @@ Pay a shop or cash out dollars against what you hold: XLM, bonds, euros, Bitcoin
 
 [![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-17191B?logo=stellar&logoColor=white)](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5)
 [![Contract verified](https://img.shields.io/badge/contract-verified-1A56F0)](https://stellar.expert/explorer/testnet/contract/CCD6B54FTAPKSEIVDXKFHLSBGWRNCJ2G3R4KLO7IQNVYE3JSUNGYK3V5)
+[![Check](https://github.com/immanueljanis/keepsies/actions/workflows/check.yml/badge.svg)](https://github.com/immanueljanis/keepsies/actions/workflows/check.yml)
 [![Blend v2](https://img.shields.io/badge/lending-Blend_v2-82A6C4)](https://docs.blend.capital/)
 
 Stellar Hacks: Full Orbit
@@ -25,7 +26,7 @@ Stellar Hacks: Full Orbit
 
 1. **Keep.** Choose what to keep. It gets locked, not sold.
 2. **Pay.** Scan the shop's QR code. A lending pool pays the shop in USDC, in one transaction. You can also cash out.
-3. **Repay.** Pay back any day. Everything you locked comes back.
+3. **Repay.** Pay back any day with dollars, and everything you locked comes back. No dollars? Sell just enough of what you locked, and the rest comes back. If its price went up, you sell less of it.
 
 You can keep eight assets today:
 
@@ -56,6 +57,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | --- | --- |
 | Keepsies contract (Soroban) | Locks the asset, borrows USDC and pays the shop in one call. It refuses a payment that takes the debt above 30% of what is locked, and it accepts each bill only once. It holds no funds and has no admin. |
 | [Blend v2](https://docs.blend.capital/) | The lending pool and its price oracle. Repayment goes directly to Blend, so the Keepsies contract cannot block it. |
+| Soroban authorization | To repay without dollars, a buyer signs a permission for one exact call to the pool. That call pays the debt and gives the buyer the sold part, so both happen or neither. The app checks the amounts before you sign. |
 | Stellar assets | Circle's test USDC, two Etherfuse sandbox bonds and our test copies of the other assets. |
 | [Reflector](https://reflector.network/) | The API reads its prices on Stellar mainnet and copies them to the test pool every ten minutes. |
 | SEP-7 and SEP-29 | Reads the payment QR codes of Stellar wallets and respects addresses that need a memo. |
@@ -77,6 +79,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | Lock BTC and pay a shop 1 USDC | [88eced1b…](https://stellar.expert/explorer/testnet/tx/88eced1bb741b74417705e898c26712d6a3761664457d5fbc9f5682974e2c3bf) |
 | Lock ETH and pay a shop 1 USDC | [8fb2dbf0…](https://stellar.expert/explorer/testnet/tx/8fb2dbf01665c9624512b555789b38eae17a7be2cd3a457546de3336af7b6c44) |
 | Repay once and take all eight assets back | [9f070eab…](https://stellar.expert/explorer/testnet/tx/9f070eab2870cbb9034bbcaed47ae6cae030e9683fd8477bc28d90955d56ca8d) |
+| Sell a part of the locked XLM and repay 5 USDC with it, in one transaction | [20413445…](https://stellar.expert/explorer/testnet/tx/20413445fe38185c7155946a7b041b223d2f726e1a52b7ad9f49a448f47e562f) |
 | Borrow for a cash-out and send it to the cash-out service | [3f11ccd2…](https://stellar.expert/explorer/testnet/tx/3f11ccd20681e7f37751b8cff45054103702b8d61c91aee5f81ebd6513cf0ff2) |
 
 ### Check the contract yourself
@@ -114,9 +117,9 @@ flowchart LR
   web --> core
   core -- "pay, receipt, standing" --> keepsies
   keepsies -- "lock and borrow" --> blend
-  core -- "repay and unlock" --> blend
+  core -- "repay, sell and unlock" --> blend
   core -- "cash out" --> anchor
-  web -- "/api: history, bills, test tokens" --> gateway
+  web -- "/api: history, bills, sales, test tokens" --> gateway
   gateway --> api
   api --> db
   keepsies -. "payment events" .-> api
@@ -147,11 +150,11 @@ sequenceDiagram
 | `contracts/keepsies` | The Soroban contract and its tests, in Rust. |
 | `packages/core` | Chain calls, money rules, bill links and cash-out, in TypeScript. |
 | `apps/web` | The Next.js web app. It holds no key of a wallet and sends every `/api` call to the API. |
-| `apps/api` | The API: payment history, bill names, test tokens and the prices of the test pool. It reads payments and repayments from Stellar and stores them in PostgreSQL. |
+| `apps/api` | The API: payment history, bill names, offers to buy locked assets, test tokens and the prices of the test pool. It reads payments and repayments from Stellar and stores them in PostgreSQL. |
 
-The history does not depend on the browser. The API reads it from the chain, so a payment is stored even if the buyer closes the tab, and nobody can add a false one. Only the wallet that owns a history can read it: each request carries a signature that is valid for five minutes. Payments and repayments still work when the API or the database is down. On testnet the API also copies the prices, so after 24 hours without it the contract refuses new payments.
+The history does not depend on the browser. The API reads it from the chain, so a payment is stored even if the buyer closes the tab, and nobody can add a false one. Only the wallet that owns a history can read it: each request carries a signature that is valid for five minutes. Payments and repayments with dollars still work when the API or the database is down. On testnet the API also copies the prices, so after 24 hours without it the contract refuses new payments.
 
-The test tokens come from one small wallet, so the API limits them to three gifts an hour for one internet address. An asset that runs out is left out of the gift. It also limits bills and history reads for each minute. The website tells the API the address of the visitor, and a shared secret proves that the website wrote it.
+The test tokens come from one small wallet, so the API limits them to three gifts an hour for one internet address. An asset that runs out is left out of the gift. The same wallet buys what you sell to repay, at most $100 at a time and five times an hour. The API also limits bills and history reads for each minute. The website tells the API the address of the visitor, and a shared secret proves that the website wrote it.
 
 ## What is simulated
 
@@ -159,23 +162,30 @@ The test tokens come from one small wallet, so the API limits them to three gift
 - The lending pool is our own copy of Blend v2 on testnet, made from the contracts that Blend published. We lent the dollars in it. A pool of other people would set its own assets and limits.
 - USDC, CETES and TESOURO are the test tokens of Circle and Etherfuse. USTRY, EURC, PYUSD, BTC and ETH are test copies that we made. They are worth nothing.
 - The prices are real. Our API copies them from mainnet, so on testnet you have to trust us for them. On mainnet the pool reads its oracle itself.
+- When you repay with a part of what you locked, our own test wallet buys it at the mainnet price. The open market on testnet has no real prices. On mainnet a market maker or an exchange would take that place.
 - The Keepsies wallets are test keys in the browser. Google login will replace them.
 - The cash-out service is Stellar's test anchor. It follows the real steps but pays no cash.
 
 ## How to run
 
-**In the browser, without an install:** open [keepsies-pay.vercel.app/shop](https://keepsies-pay.vercel.app/shop), open a shop and show a QR code. Scan it with a phone, or click it. Make a test wallet, pay, and see both sides change.
+**In the browser, without an install:**
+
+1. Open [keepsies-pay.vercel.app/home](https://keepsies-pay.vercel.app/home) and make a test wallet. Test assets arrive by themselves.
+2. Choose **Scan to pay**, then **Try a sample shop**, and pay $5.
+3. Choose **Repay**, then **Repay with 46 XLM**. The number follows the price.
+
+To see the side of the shop, open [keepsies-pay.vercel.app/shop](https://keepsies-pay.vercel.app/shop) in another window, make a bill, and scan or click its QR code.
 
 **On your computer:** `npm install && cp apps/api/.env.example apps/api/.env && npm run dev`, with Docker running. It needs no key.
 
 1. Install Node 24.2 or later and Docker, then run `npm install`.
-2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer.
+2. Copy `apps/api/.env.example` to `apps/api/.env`. `TREASURY_SECRET` is the key of the wallet that made the test pool. It gives the test tokens and writes the prices. Without it you can still make a wallet with test XLM, pay and see the history, because our live API keeps the prices of the pool fresh. Only the free test tokens and the sale of locked assets are missing. Without any API that copies the prices, the contract refuses payments after 24 hours. Leave `WEB_SECRET` empty on your computer.
 3. Run `npm run dev` and open `http://localhost:3000`. It starts PostgreSQL, the API on port 4000 and the web app.
 
 | Command | What it does |
 | --- | --- |
-| `npm run check` | Contract tests, unit tests, types, lint and build. It needs Rust with `cargo` on the path. |
-| `npm run test:testnet` | Real payments with every asset, repayments and a cash-out transfer on testnet. It needs the Stellar CLI key `keepsies-treasury`. |
+| `npm run check` | Contract tests, unit tests, types, lint and build. GitHub runs the same checks on each push. It needs Rust with `cargo` on the path. |
+| `npm run test:testnet` | Real payments with every asset, repayments, a sale of a locked asset and a cash-out transfer on testnet. It needs the Stellar CLI key `keepsies-treasury`. |
 | `node apps/api/scripts/test-pool.ts 1000` | Makes a new test pool that lends 1,000 USDC, with its oracle, its assets and a Keepsies contract. |
 | `railway up --service api` | Publishes the API on Railway, from `apps/api/Dockerfile`. PostgreSQL runs next to it and has no public address. |
 | `npx wrangler deploy --config apps/api/wrangler.jsonc` | Publishes the Cloudflare Worker that stands in front of the API. |
