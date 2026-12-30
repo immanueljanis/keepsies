@@ -27,6 +27,15 @@ export interface HistoryPage {
   next: string | null;
 }
 
+/** The payments whose asset is still kept. A later sale of the same asset ends that for all payments before it. */
+export function stillKept(items: HistoryItem[]): HistoryItem[] {
+  const gone = new Set<string>();
+  return items.filter(({ kept, sold }) => {
+    for (const { code } of sold) gone.add(code);
+    return kept !== null && !gone.has(kept.code);
+  });
+}
+
 const proofHash = (address: string, at: string) => hash(Buffer.from(`Read the Keepsies history of ${address} at ${at}`));
 
 export async function signIn(signer: Signer, now = Date.now()): Promise<string> {
