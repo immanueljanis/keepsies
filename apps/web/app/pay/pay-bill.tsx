@@ -5,6 +5,7 @@ import type { NamedBill } from "@keepsies/core/bill.ts";
 import { KeepsiesError, pay, type Receipt, type Signer } from "@keepsies/core/chain.ts";
 import { dollars, shortAddress, toNumber } from "@keepsies/core/money.ts";
 import { keepOptions, spendable, type Wallet } from "@keepsies/core/position.ts";
+import { wrongNote } from "@keepsies/core/rates.ts";
 import { Loading } from "@/components/app/loading";
 import { PaidView } from "@/components/app/paid-view";
 import { BillSummary, PayView } from "@/components/app/pay-view";
@@ -95,7 +96,8 @@ function Paid({ bill, receipt, wallet, hash }: { bill: NamedBill; receipt: Recei
 
 function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedBill; wallet: Wallet; onPaid: (hash: string) => void }) {
   const { busy, error, run } = useAction();
-  const { yields, loan } = useRates();
+  const { yields, fiat, loan } = useRates();
+  const wrong = wrongNote(bill.note, bill.amount, fiat);
   const options = keepOptions(wallet, bill.amount);
   const [chosen, setChosen] = useState(() => options.find(({ enough }) => enough)?.asset.contract);
   const [open, setOpen] = useState(false);
@@ -136,6 +138,7 @@ function Choose({ signer, bill, wallet, onPaid }: { signer: Signer; bill: NamedB
       shop={shopOf(bill)}
       note={noteOf(bill)}
       amount={toNumber(bill.amount)}
+      warning={wrong && `The note says ${wrong.says}, but this bill is about ${wrong.worth}. Ask the shop.`}
       choices={assetChoices(options, yields)}
       chosen={option?.asset.contract}
       terms={option ? loanTerms(wallet, option, bill.amount, { yields, loan }) : null}

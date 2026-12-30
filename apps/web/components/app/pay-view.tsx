@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LeadCard } from "@/components/ui/lead-card";
 import { Usd } from "@/components/ui/money";
 import { Problem } from "@/components/problem";
+import { Notice } from "@/components/ui/notice";
 import { Screen } from "@/components/ui/screen";
 import { usd } from "@/lib/format";
 import { LoanReview, type LoanTerms } from "./loan-review";
@@ -15,6 +16,7 @@ interface Props {
   shop: string;
   note: string;
   amount: number;
+  warning?: string | null;
   choices: AssetChoice[];
   chosen: string | undefined;
   terms: LoanTerms | null;
@@ -27,7 +29,7 @@ interface Props {
   onPay?: () => void;
 }
 
-export function BillSummary({ shop, note, amount }: { shop: string; note: string; amount: number }) {
+export function BillSummary({ shop, note, amount, warning }: { shop: string; note: string; amount: number; warning?: string | null }) {
   return (
     <>
       <section className="flex items-center gap-3 rounded-3xl bg-surface-raised p-4">
@@ -36,9 +38,10 @@ export function BillSummary({ shop, note, amount }: { shop: string; note: string
         </span>
         <p className="min-w-0 text-sm text-text-secondary">
           <b className="block truncate text-base font-medium text-text-primary">{shop}</b>
-          <span className="block truncate">{note}</span>
+          <span className="line-clamp-2 break-words">{note}</span>
         </p>
       </section>
+      {warning && <Notice title={warning} />}
       <LeadCard className="py-9">
         <h2 className="text-base text-text-secondary @3xl:text-lg">Amount</h2>
         <p className="mt-3 @3xl:mt-auto">
@@ -49,11 +52,11 @@ export function BillSummary({ shop, note, amount }: { shop: string; note: string
   );
 }
 
-export function PayView({ shop, note, amount, choices, chosen, terms, open, busy, problem, action, onChoose, onOpen, onPay }: Props) {
+export function PayView({ shop, note, amount, warning, choices, chosen, terms, open, busy, problem, action, onChoose, onOpen, onPay }: Props) {
   return (
     <Screen
       header={<TopBar title="Pay" back="/scan" />}
-      lead={<BillSummary shop={shop} note={note} amount={amount} />}
+      lead={<BillSummary shop={shop} note={note} amount={amount} warning={warning} />}
       open={open}
       onClose={() => onOpen?.(false)}
       sheetLabel="Review payment"
