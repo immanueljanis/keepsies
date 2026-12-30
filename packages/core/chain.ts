@@ -26,6 +26,8 @@ const NO_ACCOUNT = 6;
 const NO_TRUSTLINE = 13;
 const VALID_SECONDS = 60;
 const FUNDING_TRIES = 10;
+const QUEUE_FULL = -32004;
+const BUSY_WAITS = [500, 1_000, 2_000, 4_000];
 const MAX_PRICE_AGE = 86_400;
 const EVERYTHING = 2n ** 86n;
 const NEEDS_MEMO = "This address needs a memo, which Keepsies cannot send. It may belong to an exchange. Ask for another address.";
@@ -77,6 +79,21 @@ interface Network {
   passphrase: string;
 }
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks again when the public server is too busy. A simulation changes nothing on the chain, so asking twice is safe. */
+export async function whenFree<T>(ask: () => Promise<T>, waits = BUSY_WAITS): Promise<T> {
+  for (const wait of waits) {
+    try {
+      return await ask();
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code !== QUEUE_FULL) throw error;
+      await pause(wait);
+    }
+  }
+  return ask();
+}
+
 /** Calls a contract without a transaction, on the given network. */
 export async function readOn<T>(network: Network, contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
   const source = new Account(USDC_ISSUER, "0");
@@ -84,7 +101,7 @@ export async function readOn<T>(network: Network, contract: string, method: stri
     .addOperation(new Contract(contract).call(method, ...args))
     .setTimeout(VALID_SECONDS)
     .build();
-  const result = await network.server.simulateTransaction(tx);
+  const result = await whenFree(() => network.server.simulateTransaction(tx));
   if (rpc.Api.isSimulationError(result)) throw toError(result.error);
   return scValToNative(result.result!.retval) as T;
 }
@@ -96,8 +113,6 @@ export const invoke = (signer: Signer, contract: string, method: string, ...args
 
 export const send = (signer: Signer, operations: xdr.Operation[], options: { memo?: Memo; account?: Account } = {}) =>
   submit(signer, operations, { simulate: false, ...options });
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function outcome(hash: string): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND" | null> {
   let last = null;
@@ -118,7 +133,7 @@ export async function submit(signer: Signer, operations: xdr.Operation[], option
   if (options.memo) builder.addMemo(options.memo);
   let tx = builder.build();
   const simulate = async () => {
-    const simulation = await server.simulateTransaction(tx);
+    const simulation = await whenFree(() => server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(simulation)) throw toError(simulation.error);
     return simulation;
   };
