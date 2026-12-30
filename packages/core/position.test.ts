@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TOKENS, UNIT } from "./config.ts";
 import {
-  available, borrowRate, canLock, keepOptions, keepingWinsBy, lockFor, missingToRepay, safety, spendable, unsold, valueOf, weightOf,
+  available, borrowRate, canLock, keepOptions, keepingWinsBy, lockFor, missingToRepay, safety, saleFor, spendable, unsold, valueOf, weightOf,
   type Kept, type Reserve, type Wallet,
 } from "./position.ts";
 
@@ -81,6 +81,18 @@ test("repaying needs the debt and a small margin", () => {
   assert.equal(missingToRepay(wallet()), 0n);
   assert.equal(missingToRepay(wallet({ debt: 5n * UNIT, dollars: 5n * UNIT })), UNIT / 100n);
   assert.equal(missingToRepay(wallet({ debt: 5n * UNIT, dollars: 6n * UNIT })), 0n);
+});
+
+test("a sale covers the debt, from the largest asset down, and leaves the rest", () => {
+  const held = [xlm({ saved: 157n * UNIT }), asset({ saved: 400n * UNIT }), asset({ code: "BTC", contract: "B" })];
+  const sold = (debt: bigint, kept = held) => saleFor(wallet({ kept, debt }))?.map(({ asset, amount }) => [asset.code, amount]);
+  assert.deepEqual(sold(5n * UNIT), [["CETES", 100n * UNIT]]);
+  assert.deepEqual(sold(5n * UNIT + 1n), [["CETES", 100n * UNIT + 20n]]);
+  assert.deepEqual(sold(20n * UNIT), [["CETES", 400n * UNIT]]);
+  assert.deepEqual(sold(30n * UNIT), [["CETES", 400n * UNIT], ["XLM", 100n * UNIT]]);
+  assert.equal(sold(36n * UNIT), undefined);
+  assert.deepEqual(sold(0n), []);
+  assert.deepEqual(sold(5n * UNIT, [asset({ saved: 10n ** 21n, decimals: 18 })]), [["CETES", 10n ** 20n]]);
 });
 
 test("safety is how far the price can fall before a sale", () => {

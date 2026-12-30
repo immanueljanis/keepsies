@@ -109,6 +109,26 @@ export function missingToRepay(wallet: Pick<Wallet, "debt" | "dollars">): bigint
   return missing > 0n ? missing : 0n;
 }
 
+export interface Sale {
+  asset: Kept;
+  amount: bigint;
+}
+
+/** What to sell of the locked assets to repay the whole debt, from the largest one down. Null when they are worth less than the debt. */
+export function saleFor(wallet: Wallet): Sale[] | null {
+  const worth = (asset: Kept) => valueOf(asset, asset.saved);
+  let left = wallet.debt;
+  const sales: Sale[] = [];
+  for (const asset of wallet.kept.filter(({ saved }) => saved > 0n).sort((a, b) => Number(worth(b) - worth(a)))) {
+    if (left <= 0n) break;
+    const needed = ceilDiv(left * one(asset), asset.price);
+    const amount = needed < asset.saved ? needed : asset.saved;
+    sales.push({ asset, amount });
+    left -= valueOf(asset, amount);
+  }
+  return left > 0n ? null : sales;
+}
+
 export function safety(wallet: Wallet): { level: "safe" | "watch" | "risk"; percent: number; fall: number } {
   const percent = wallet.collateralValue > 0n ? Number((wallet.debtValue * 100n) / wallet.collateralValue) : 0;
   const fall = fallLeft(wallet.debtValue, strength(wallet));
