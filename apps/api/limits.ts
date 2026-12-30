@@ -8,6 +8,7 @@ const LIMITS = {
   bills: { max: 30, span: MINUTE, reason: "Too many bills at once." },
   tokenRequests: { max: 30, span: MINUTE, reason: "Too many requests." },
   gifts: { max: 3, span: HOUR, reason: "You already got test tokens." },
+  sales: { max: 5, span: HOUR, reason: "You already asked to sell 5 times this hour." },
 };
 
 type LimitName = keyof typeof LIMITS;

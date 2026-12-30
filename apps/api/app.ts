@@ -1,13 +1,14 @@
 import type { HttpBindings } from "@hono/node-server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { readBill } from "@keepsies/core/bill.ts";
+import { isAddress, readBill } from "@keepsies/core/bill.ts";
 import { signedInAs } from "@keepsies/core/history.ts";
 import { clientOf, isFromWeb } from "./caller.ts";
 import type { Db } from "./db.ts";
 import { Refusal, STATUS } from "./errors.ts";
 import { readHistory, saveBill } from "./history.ts";
 import { createLimits } from "./limits.ts";
+import { buyFrom } from "./sales.ts";
 import { readTokenRequest, sendTestTokens } from "./test-tokens.ts";
 
 const MAX_BODY = 4_096;
@@ -25,11 +26,12 @@ function refuse(c: Context, { code, message, retryAfter }: Refusal) {
 
 interface Options {
   giveTokens?: typeof sendTestTokens;
+  buy?: typeof buyFrom;
   webSecret?: string;
   now?: () => number;
 }
 
-export function createApp(db: Db, { giveTokens = sendTestTokens, webSecret, now }: Options = {}) {
+export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, webSecret, now }: Options = {}) {
   const app = new Hono<{ Bindings: Partial<HttpBindings>; Variables: { client: string } }>();
   const take = createLimits(now);
 
@@ -66,6 +68,14 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, webSecret, now 
     take("tokenRequests", client);
     const request = readTokenRequest(await bodyOf(c));
     return c.json({ sent: await giveTokens(request, () => take("gifts", client)) });
+  });
+
+  app.post("/api/sales", async (c) => {
+    const { client } = c.var;
+    take("tokenRequests", client);
+    const { address } = await bodyOf(c);
+    if (typeof address !== "string" || !isAddress(address)) throw new Refusal("INVALID_INPUT", "Send the Stellar address that has the debt.");
+    return c.json(await buy(address, () => take("sales", client)));
   });
 
   app.notFound((c) => refuse(c, new Refusal("NOT_FOUND", "There is nothing here.")));
