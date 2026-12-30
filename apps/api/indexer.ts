@@ -1,8 +1,8 @@
 import { setTimeout as pause } from "node:timers/promises";
-import { scValToNative } from "@stellar/stellar-sdk";
+import { scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { Bill } from "@keepsies/core/bill.ts";
-import { getReceipt, server, tokenOf, type Receipt } from "@keepsies/core/chain.ts";
-import { BLEND_POOL, KEEPSIES, TOKENS } from "@keepsies/core/config.ts";
+import { address, getReceipt, server, tokenOf, type Receipt } from "@keepsies/core/chain.ts";
+import { BLEND_POOL, KEEPSIES, TOKENS, TREASURY } from "@keepsies/core/config.ts";
 import type { Db, Sql } from "./db.ts";
 
 const PAGE = 100;
@@ -37,9 +37,15 @@ const SAVE_REPAYMENT = `
   WHERE EXISTS (SELECT 1 FROM payments WHERE buyer = $4)
   ON CONFLICT DO NOTHING`;
 
+/** In a sale the collateral goes to the wallet that repaid, and not back to its owner. */
+const MARK_SOLD = "UPDATE repayments SET kind = 'sold' WHERE hash = $1 AND kind = 'returned' AND owner <> $2";
+
 const SAVE_PROGRESS = `
   INSERT INTO progress (contract, cursor) VALUES ($1, $2)
   ON CONFLICT (contract) DO UPDATE SET cursor = EXCLUDED.cursor WHERE progress.cursor < EXCLUDED.cursor`;
+
+/** Dollars that the pool sends to our test wallet. Each sale has one, because the pool gives back what was too much. */
+const CHANGE_BACK = [xdr.ScVal.scvSymbol("transfer"), address(BLEND_POOL), address(TREASURY)].map((topic) => topic.toXdr("base64"));
 
 const ledgerOf = (cursor: string) => Number(BigInt(cursor.split("-")[0]) >> 32n);
 
@@ -48,7 +54,11 @@ export const stellar: Chain = {
     const { oldestLedger } = await server.getHealth();
     const known = cursor !== null && ledgerOf(cursor) > oldestLedger;
     if (cursor !== null && !known) console.error("history: Stellar no longer has some events that were not read in time");
-    const query = { filters: [{ type: "contract" as const, contractIds: [KEEPSIES, BLEND_POOL] }], limit: PAGE };
+    const filters = [
+      { type: "contract" as const, contractIds: [KEEPSIES, BLEND_POOL] },
+      { type: "contract" as const, contractIds: [TOKENS.USDC.contract], topics: [[...CHANGE_BACK, "*"]] },
+    ];
+    const query = { filters, limit: PAGE };
     const page = await server.getEvents(known ? { ...query, cursor } : { ...query, startLedger: oldestLedger + START_MARGIN });
     const events = page.events.map(({ id, txHash, ledgerClosedAt, topic, value }) => {
       const [name, ...topics] = topic.map(scValToNative);
@@ -79,6 +89,7 @@ async function writeOf(chain: Chain, event: ChainEvent): Promise<Write | null> {
   if (event.name === "paid") return paymentOf(chain, event);
   if (event.name === "repay" && event.topics[0] === TOKENS.USDC.contract) return repaymentOf(chain, event, "repaid");
   if (event.name === "withdraw_collateral") return repaymentOf(chain, event, "returned");
+  if (event.name === "transfer" && event.topics[1] === TREASURY) return [MARK_SOLD, [event.hash, TREASURY]];
   return null;
 }
 

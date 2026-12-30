@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Keypair } from "@stellar/stellar-sdk";
 import { newOrder } from "@keepsies/core/bill.ts";
-import { TOKENS, UNIT } from "@keepsies/core/config.ts";
+import { BLEND_POOL, TOKENS, TREASURY, UNIT } from "@keepsies/core/config.ts";
 import { signIn, type HistoryPage } from "@keepsies/core/history.ts";
 import { createApp } from "./app.ts";
 import { applySchema, type Db } from "./db.ts";
@@ -60,7 +60,7 @@ test("a payment shows for the buyer and for the shop, with the shop's own words"
   const [bought] = (await historyOf(buyer)).items;
   assert.deepEqual(bought, {
     id: idOf(10), hash: "hash10", at: "1970-01-01T00:00:10.000Z", kind: "paid", amount: "50000000",
-    kept: { code: "CETES", decimals: 7, amount: "2960000000", price: "581000" }, returned: [], party: shop.address, shop: "Kopi Senja", note: "Two coffees",
+    kept: { code: "CETES", decimals: 7, amount: "2960000000", price: "581000" }, returned: [], sold: [], party: shop.address, shop: "Kopi Senja", note: "Two coffees",
   });
   const [sold] = (await historyOf(shop)).items;
   assert.deepEqual([sold.kind, sold.party, sold.note, sold.kept], ["received", buyer.address, "Two coffees", null]);
@@ -95,8 +95,45 @@ test("a repayment is one line with everything that came back", async () => {
     eventOf(22, "supply", [USDC, buyer.address], [1n, 1n]),
   ]));
   const [repaid, ...rest] = (await historyOf(buyer)).items;
-  assert.deepEqual([repaid.kind, repaid.amount, repaid.id, repaid.returned.map(({ amount }) => amount)], ["repaid", "50010000", idOf(20), ["2960000000", "100000000"]]);
+  assert.deepEqual([repaid.kind, repaid.amount, repaid.id, repaid.returned.map(({ amount }) => amount)], ["repaid", "50010000", idOf(20), ["3060000000"]]);
   assert.deepEqual(rest.map(({ kind }) => kind), ["paid"]);
+});
+
+test("a database from before the sales learns the new kind, once", async () => {
+  const old = new PGlite();
+  await old.query("CREATE TABLE repayments (id text COLLATE \"C\" PRIMARY KEY, hash text NOT NULL, at timestamptz NOT NULL, owner text NOT NULL, kind text NOT NULL CHECK (kind IN ('repaid', 'returned')), asset_code text NOT NULL, asset_decimals integer NOT NULL, amount numeric(39) NOT NULL)");
+  await old.query("INSERT INTO repayments VALUES ('1', 'h', now(), 'G', 'returned', 'XLM', 7, 1)");
+  await applySchema(old as unknown as Db);
+  await applySchema(old as unknown as Db);
+  await old.query("UPDATE repayments SET kind = 'sold'");
+  const { rows } = await old.query("SELECT conname FROM pg_constraint WHERE conrelid = 'repayments'::regclass AND contype = 'c'");
+  assert.deepEqual(rows, [{ conname: "repayments_kinds" }]);
+  await old.close();
+});
+
+test("a repayment by sale says what was sold, and the rest that comes back is its own line", async () => {
+  const change = (ledger: number, to: string) => eventOf(ledger, "transfer", [BLEND_POOL, to, "USDC"], 1n, 9);
+  const sale = [
+    paid(10, TREASURY, newOrder()),
+    change(10, TREASURY),
+    eventOf(20, "repay", [USDC, buyer.address], [5n * UNIT, 1n]),
+    eventOf(20, "withdraw_collateral", [CETES, buyer.address], [90n * UNIT - 10n, 1n], 1),
+    eventOf(20, "withdraw_collateral", [CETES, buyer.address], [10n, 1n], 2),
+    change(20, TREASURY),
+    eventOf(21, "withdraw_collateral", [CETES, buyer.address], [206n * UNIT, 1n]),
+    eventOf(22, "withdraw_collateral", [CETES, buyer.address], [7n * UNIT, 1n]),
+    change(22, buyer.address),
+  ];
+  await sync(db, chainOf(sale.slice(0, 4)));
+  await sync(db, chainOf(sale.slice(4)));
+  await sync(db, chainOf(sale));
+  const lines = (await historyOf(buyer)).items.map(({ kind, amount, returned, sold }) => [kind, amount, returned.map((asset) => asset.amount), sold.map((asset) => asset.amount)]);
+  assert.deepEqual(lines, [
+    ["repaid", "0", ["70000000"], []],
+    ["repaid", "0", ["2060000000"], []],
+    ["repaid", "50000000", [], ["900000000"]],
+    ["paid", "50000000", [], []],
+  ]);
 });
 
 test("other users of the lending pool are not stored", async () => {

@@ -48,12 +48,19 @@ const SCHEMA = [
     hash text NOT NULL,
     at timestamptz NOT NULL,
     owner text NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('repaid', 'returned')),
+    kind text NOT NULL,
     asset_code text NOT NULL,
     asset_decimals integer NOT NULL,
     amount numeric(39) NOT NULL
   )`,
   "CREATE INDEX IF NOT EXISTS repayments_by_owner ON repayments (owner, id)",
+  "CREATE INDEX IF NOT EXISTS repayments_by_hash ON repayments (hash)",
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'repayments_kinds') THEN
+      ALTER TABLE repayments DROP CONSTRAINT IF EXISTS repayments_kind_check;
+      ALTER TABLE repayments ADD CONSTRAINT repayments_kinds CHECK (kind IN ('repaid', 'returned', 'sold'));
+    END IF;
+  END $$`,
   `CREATE TABLE IF NOT EXISTS progress (
     contract text PRIMARY KEY,
     cursor text COLLATE "C" NOT NULL

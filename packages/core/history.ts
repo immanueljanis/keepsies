@@ -17,6 +17,7 @@ export interface HistoryItem {
   amount: string;
   kept: (AssetAmount & { price: string }) | null;
   returned: AssetAmount[];
+  sold: AssetAmount[];
   party: string | null;
   shop: string | null;
   note: string | null;

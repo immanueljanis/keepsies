@@ -14,20 +14,23 @@ const READ_HISTORY = `
   SELECT * FROM (
     (SELECT p.id, p.hash, p.at, CASE WHEN p.payee = p.buyer THEN 'cash_out' ELSE 'paid' END AS kind, p.amount::text AS amount,
         json_build_object('code', p.kept_code, 'decimals', p.kept_decimals, 'amount', p.locked::text, 'price', p.price::text) AS kept,
-        '[]'::json AS returned, NULLIF(p.payee, p.buyer) AS party, b.shop, b.note
+        '[]'::json AS returned, '[]'::json AS sold, NULLIF(p.payee, p.buyer) AS party, b.shop, b.note
       FROM payments p LEFT JOIN bills b ON (b.payee, b.order_id, b.amount) = (p.payee, p.order_id, p.amount)
       WHERE p.buyer = $1 AND ($2::text IS NULL OR p.id < $2)
       ORDER BY p.id DESC LIMIT $3)
     UNION ALL
-    (SELECT p.id, p.hash, p.at, 'received', p.amount::text, NULL, '[]'::json, p.buyer, b.shop, b.note
+    (SELECT p.id, p.hash, p.at, 'received', p.amount::text, NULL, '[]'::json, '[]'::json, p.buyer, b.shop, b.note
       FROM payments p LEFT JOIN bills b ON (b.payee, b.order_id, b.amount) = (p.payee, p.order_id, p.amount)
       WHERE p.payee = $1 AND p.buyer <> $1 AND ($2::text IS NULL OR p.id < $2)
       ORDER BY p.id DESC LIMIT $3)
     UNION ALL
     (SELECT min(id), hash, min(at), 'repaid', COALESCE(sum(amount) FILTER (WHERE kind = 'repaid'), 0)::text, NULL,
         COALESCE(json_agg(json_build_object('code', asset_code, 'decimals', asset_decimals, 'amount', amount::text) ORDER BY id)
-          FILTER (WHERE kind = 'returned'), '[]'::json), NULL, NULL, NULL
-      FROM repayments WHERE owner = $1
+          FILTER (WHERE kind = 'returned'), '[]'::json),
+        COALESCE(json_agg(json_build_object('code', asset_code, 'decimals', asset_decimals, 'amount', amount::text) ORDER BY id)
+          FILTER (WHERE kind = 'sold'), '[]'::json), NULL, NULL, NULL
+      FROM (SELECT hash, kind, asset_code, asset_decimals, min(id) AS id, min(at) AS at, sum(amount) AS amount
+        FROM repayments WHERE owner = $1 GROUP BY hash, kind, asset_code, asset_decimals) AS parts
       GROUP BY hash HAVING $2::text IS NULL OR min(id) < $2
       ORDER BY min(id) DESC LIMIT $3)
   ) AS mine ORDER BY id DESC LIMIT $3`;
