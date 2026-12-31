@@ -13,7 +13,7 @@ import { Reveal } from "./reveal";
 
 const LINKS = [
   { title: "Learn", items: [["How it works", "#how"], ["Keep or sell", "#cost"]] },
-  { title: "App", items: [["Home", "/home"], ["Scan to pay", "/scan"], ["Cash out", "/cash-out"], ["Repay", "/repay"]] },
+  { title: "App", items: [["Home", "/home"], ["Scan to pay", "/scan"], ["Cash out", "/cash-out"], ["Repay", "/repay"], ["Auto-protect", "/protect"]] },
   { title: "Shops", items: [["Open a shop", "/shop"], ["How it pays", "#shop"]] },
 ];
 const LINK = "inline-flex min-h-11 items-center gap-1.5 text-base transition-colors duration-200";

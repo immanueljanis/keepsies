@@ -43,9 +43,9 @@ const PAGES = [
   },
   {
     title: "Price drops? You see it coming.",
-    note: ({ warnAt }: Market) => `Your Home warns you when you owe ${Math.round(warnAt * 100)}% of what is locked. Repay any time to stay safe.`,
-    link: "See the app",
-    href: "/home",
+    note: ({ warnAt }: Market) => `Your Home warns you when you owe ${Math.round(warnAt * 100)}% of what is locked. Or turn on Auto-protect, and it sells just enough to repay for you.`,
+    link: "Try Auto-protect",
+    href: "/protect",
     look: "bg-accent text-accent-fg",
     Art: Fall,
   },
