@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { Check, ShieldCheck } from "lucide-react";
 import { getWallet, repayAll, type Signer } from "@keepsies/core/chain.ts";
 import { MOST_PER_SALE } from "@keepsies/core/config.ts";
 import { dollars, toNumber } from "@keepsies/core/money.ts";
@@ -215,6 +216,10 @@ function Terms({ wallet, sales, missing }: { wallet: Wallet; sales: Sale[]; miss
               <p className="mt-3 text-sm text-text-secondary">
                 You owe {share}% of the locked value. Prices can fall {Math.floor(fall * 100)}% before the pool can sell it.
               </p>
+              <Link href="/protect" className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-blue">
+                <ShieldCheck aria-hidden className="size-4" />
+                Auto-protect
+              </Link>
             </>
           )}
         </section>

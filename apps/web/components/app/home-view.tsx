@@ -1,6 +1,7 @@
 "use client";
 
-import { Banknote, Eye, EyeOff, ScanLine, UserRound } from "lucide-react";
+import Link from "next/link";
+import { Banknote, Eye, EyeOff, ScanLine, ShieldCheck, UserRound } from "lucide-react";
 import { AssetMark } from "@/components/ui/asset-mark";
 import { ButtonLink } from "@/components/ui/button";
 import { Dust } from "@/components/ui/dust";
@@ -147,6 +148,12 @@ export function HomeView({ spend, assets, debt, income = 0, interest = 0, level,
                   <p className="mt-0.5 text-sm text-text-secondary">
                     Your locked bonds pay {cost(income / 12)} a month{income > interest && ", more than the loan costs"}.
                   </p>
+                )}
+                {debt > 0 && (
+                  <Link href="/protect" className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-blue">
+                    <ShieldCheck aria-hidden className="size-4" />
+                    Auto-protect
+                  </Link>
                 )}
               </div>
               <ButtonLink href="/repay" size="sm" variant="soft">
