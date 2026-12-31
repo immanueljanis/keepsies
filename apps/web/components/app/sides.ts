@@ -1,4 +1,4 @@
-import { House, QrCode, ReceiptText, ScanLine, Store, Ticket, Undo2, Wallet } from "lucide-react";
+import { House, QrCode, ReceiptText, ScanLine, ShieldCheck, Store, Ticket, Undo2, Wallet } from "lucide-react";
 
 /**
  * Keepsies has two sides, the buyer and the shop. Both use one frame, each with its own pages and a way to the other.
@@ -11,6 +11,7 @@ export const SIDES = {
       { href: "/scan", label: "Scan", Icon: ScanLine },
       { href: "/keepsies", label: "Keepsies", Icon: Ticket },
       { href: "/repay", label: "Repay", Icon: Undo2 },
+      { href: "/protect", label: "Auto-protect", Icon: ShieldCheck },
     ],
     other: { href: "/shop", label: "Switch to shop", Icon: Store },
   },

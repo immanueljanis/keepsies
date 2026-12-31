@@ -62,7 +62,8 @@ interface Polled<T> {
   error: string | null;
 }
 
-function usePolled<T>(address: string, read: (address: string) => Promise<T>) {
+/** Reads now and every 15 seconds. `read` must stay the same function between renders. */
+export function usePolled<T>(address: string, read: (address: string) => Promise<T>) {
   const [state, setState] = useState<Polled<T> | null>(null);
   const latest = useRef(0);
   const refresh = useCallback(async () => {
