@@ -70,12 +70,15 @@ export async function copyPrices(signer: Signer, oracle: string): Promise<string
   return inTurn(() => invoke(signer, oracle, "set_price", list, nativeToScVal(timestamp, { type: "u64" })));
 }
 
-/** Copies the prices every ten minutes until `signal` stops it. Keepsies refuses a price older than a day, so a short failure changes nothing for a user. */
-export async function keepPricesFresh(signer: Signer, signal: AbortSignal): Promise<void> {
+/** Copies the prices every ten minutes until `signal` stops it, and tells `onNew` each time. Keepsies refuses a price older than a day, so a short failure changes nothing for a user. */
+export async function keepPricesFresh(signer: Signer, signal: AbortSignal, onNew: () => void): Promise<void> {
   while (!signal.aborted) {
     const pool = read<{ oracle: string }>(BLEND_POOL, "get_config");
     const wait = await pool.then(({ oracle }) => copyPrices(signer, oracle)).then(
-      () => EVERY_MS,
+      () => {
+        onNew();
+        return EVERY_MS;
+      },
       (error) => {
         console.error("prices: copying from mainnet failed, trying again", error instanceof Error ? error.message : "");
         return RETRY_MS;

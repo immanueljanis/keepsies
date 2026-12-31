@@ -62,6 +62,14 @@ const SCHEMA = [
       ALTER TABLE repayments ADD CONSTRAINT repayments_kinds CHECK (kind IN ('repaid', 'returned', 'sold', 'protected'));
     END IF;
   END $$`,
+  `CREATE TABLE IF NOT EXISTS protections (
+    owner text PRIMARY KEY,
+    at_bps integer NOT NULL,
+    round integer NOT NULL,
+    assets text[] NOT NULL,
+    permit text NOT NULL,
+    until_ledger integer NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS progress (
     contract text PRIMARY KEY,
     cursor text COLLATE "C" NOT NULL

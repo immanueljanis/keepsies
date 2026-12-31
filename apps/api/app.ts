@@ -8,17 +8,26 @@ import { clientOf, isFromWeb } from "./caller.ts";
 import type { Db } from "./db.ts";
 import { Refusal, STATUS } from "./errors.ts";
 import { readHistory, saveBill } from "./history.ts";
-import { createLimits } from "./limits.ts";
+import { createLimits, within } from "./limits.ts";
+import { readProtection, readTerms, turnOn, useIt } from "./protection.ts";
 import { createRates } from "./rates.ts";
 import { buyFrom } from "./sales.ts";
 import { readTokenRequest, sendTestTokens } from "./test-tokens.ts";
 
+/** A permission for Auto-protect is the largest body: 3,300 bytes for eight assets. */
 const MAX_BODY = 4_096;
 const EVENT_ID = /^\d{19}-\d{10}$/;
 
 async function bodyOf(c: Context): Promise<Record<string, unknown>> {
   const body: unknown = await c.req.json().catch(() => null);
   return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+}
+
+function ownerOf(c: Context): string {
+  const owner = signedInAs(c.req.header("Authorization"));
+  if (!owner) throw new Refusal("NOT_SIGNED_IN", "Sign in with your wallet again.");
+  c.header("Cache-Control", "no-store");
+  return owner;
 }
 
 function refuse(c: Context, { code, message, retryAfter }: Refusal) {
@@ -29,12 +38,13 @@ function refuse(c: Context, { code, message, retryAfter }: Refusal) {
 interface Options {
   giveTokens?: typeof sendTestTokens;
   buy?: typeof buyFrom;
+  protect?: typeof useIt;
   rates?: ReturnType<typeof createRates>;
   webSecret?: string;
   now?: () => number;
 }
 
-export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, rates = createRates(), webSecret, now }: Options = {}) {
+export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, protect = useIt, rates = createRates(), webSecret, now }: Options = {}) {
   const app = new Hono<{ Bindings: Partial<HttpBindings>; Variables: { client: string } }>();
   const take = createLimits(now);
 
@@ -64,11 +74,9 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, 
 
   app.get("/api/history", async (c) => {
     take("history", c.var.client);
-    const owner = signedInAs(c.req.header("Authorization"));
-    if (!owner) throw new Refusal("NOT_SIGNED_IN", "Sign in with your wallet again.");
+    const owner = ownerOf(c);
     const before = c.req.query("before") ?? null;
     if (before !== null && !EVENT_ID.test(before)) throw new Refusal("INVALID_INPUT", "This page does not exist.");
-    c.header("Cache-Control", "no-store");
     return c.json(await readHistory(db, owner, before));
   });
 
@@ -85,6 +93,18 @@ export function createApp(db: Db, { giveTokens = sendTestTokens, buy = buyFrom, 
     const { address } = await bodyOf(c);
     if (typeof address !== "string" || !isAddress(address)) throw new Refusal("INVALID_INPUT", "Send the Stellar address that has the debt.");
     return c.json(await buy(address, () => take("sales", client)));
+  });
+
+  app.get("/api/protection", async (c) => {
+    take("history", c.var.client);
+    return c.json({ terms: await readTerms(db, ownerOf(c)) });
+  });
+
+  app.post("/api/protection", async (c) => {
+    const { client } = c.var;
+    take("tokenRequests", client);
+    const permission = readProtection(await bodyOf(c));
+    return c.json(await within(() => take("protections", client), () => turnOn(db, permission, protect)));
   });
 
   app.notFound((c) => refuse(c, new Refusal("NOT_FOUND", "There is nothing here.")));
