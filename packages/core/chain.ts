@@ -29,7 +29,8 @@ const FUNDING_TRIES = 10;
 const QUEUE_FULL = -32004;
 const BUSY_WAITS = [500, 1_000, 2_000, 4_000];
 const MAX_PRICE_AGE = 86_400;
-const EVERYTHING = 2n ** 86n;
+/** More than anybody can lock. The pool then gives back all that is left. */
+export const EVERYTHING = 2n ** 86n;
 const NEEDS_MEMO = "This address needs a memo, which Keepsies cannot send. It may belong to an exchange. Ask for another address.";
 const USDC_ISSUER = TOKENS.USDC.asset.getIssuer()!;
 
@@ -62,6 +63,11 @@ const REASONS: Record<number, string> = {
   1210: "There is no fresh price right now. Try again later.",
   1217: "What you locked just changed. Check the new amount and try again.",
   1219: "This debt is already repaid.",
+  3001: "Prices did not fall far enough for Auto-protect.",
+  3002: "This Auto-protect is no longer on. Turn it on again.",
+  3003: "There is no fresh price right now. Try again later.",
+  3004: "What you locked is worth less than you owe. Repay with dollars instead.",
+  3006: "You owe more than Auto-protect can repay at once. Repay with dollars instead.",
   10: "Your balance is too low. Try a smaller amount.",
   13: "The shop cannot receive USDC yet. Ask them to turn it on.",
 };
@@ -126,27 +132,37 @@ async function outcome(hash: string): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND"
   return last;
 }
 
-export async function submit(signer: Signer, operations: xdr.Operation[], options: { simulate: boolean; memo?: Memo; account?: Account }) {
+async function build(signer: Signer, operations: xdr.Operation[], options: { memo?: Memo; account?: Account }) {
   const builder = new TransactionBuilder(options.account ?? (await server.getAccount(signer.address)), {
     fee: (Number(BASE_FEE) * 10).toString(),
     networkPassphrase: PASSPHRASE,
   }).setTimeout(VALID_SECONDS);
   operations.forEach((operation) => builder.addOperation(operation));
   if (options.memo) builder.addMemo(options.memo);
-  let tx = builder.build();
-  const simulate = async () => {
-    const simulation = await whenFree(() => server.simulateTransaction(tx));
-    if (rpc.Api.isSimulationError(simulation)) throw toError(simulation.error);
-    return simulation;
-  };
-  if (options.simulate) tx = rpc.assembleTransaction(tx, await simulate()).build();
+  return builder.build();
+}
+
+async function simulate(tx: ReturnType<TransactionBuilder["build"]>) {
+  const simulation = await whenFree(() => server.simulateTransaction(tx));
+  if (rpc.Api.isSimulationError(simulation)) throw toError(simulation.error);
+  return simulation;
+}
+
+/** Fails for the same reasons as `submit`, and sends nothing. */
+export async function rehearse(signer: Signer, operations: xdr.Operation[]): Promise<void> {
+  await simulate(await build(signer, operations, {}));
+}
+
+export async function submit(signer: Signer, operations: xdr.Operation[], options: { simulate: boolean; memo?: Memo; account?: Account }) {
+  let tx = await build(signer, operations, options);
+  if (options.simulate) tx = rpc.assembleTransaction(tx, await simulate(tx)).build();
   tx.addSignature(signer.address, Buffer.from(await signer.signHash(tx.hash())).toString("base64"));
   const sent = await server.sendTransaction(tx).catch(() => null);
   if (sent?.status === "ERROR" || sent?.status === "TRY_AGAIN_LATER") throw new KeepsiesError("Stellar did not accept the transaction. Nothing changed. Try again.", null);
   const hash = sent?.hash ?? Buffer.from(tx.hash()).toString("hex");
   const result = await outcome(hash);
   if (result === "SUCCESS") return hash;
-  if (result === "FAILED" && options.simulate) await simulate();
+  if (result === "FAILED" && options.simulate) await simulate(tx);
   if (result === null) throw new KeepsiesError("Could not confirm the transaction. Check your connection, then try again.", null);
   throw new KeepsiesError("The transaction did not go through. Nothing changed. Try again.", null);
 }

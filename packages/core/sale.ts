@@ -39,7 +39,7 @@ export function withdrawalsOf({ contract, amount }: Terms["sells"][number]): Poo
 const argsOf = (owner: string, { buyer, repay, sells }: Terms) =>
   submitArgs(owner, buyer, [[BLEND.repay, USDC, BigInt(repay)], ...sells.flatMap(withdrawalsOf)]);
 
-const invocation = (contract: string, functionName: string, args: xdr.ScVal[], subInvocations: xdr.SorobanAuthorizedInvocation[] = []) =>
+export const invocation = (contract: string, functionName: string, args: xdr.ScVal[], subInvocations: xdr.SorobanAuthorizedInvocation[] = []) =>
   new xdr.SorobanAuthorizedInvocation({
     function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
       new xdr.InvokeContractArgs({ contractAddress: new Address(contract).toScAddress(), functionName, args }),
