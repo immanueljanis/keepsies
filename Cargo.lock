@@ -1144,6 +1144,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "keepsies-guard"
+version = "0.1.0"
+dependencies = [
+ "keepsies",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"

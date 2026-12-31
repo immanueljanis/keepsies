@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/keepsies"]
+members = ["contracts/keepsies", "contracts/guard"]
 
 [workspace.dependencies]
 soroban-sdk = "30.1.0"
