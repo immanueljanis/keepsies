@@ -24,11 +24,11 @@ const READ_HISTORY = `
       WHERE p.payee = $1 AND p.buyer <> $1 AND ($2::text IS NULL OR p.id < $2)
       ORDER BY p.id DESC LIMIT $3)
     UNION ALL
-    (SELECT min(id), hash, min(at), 'repaid', COALESCE(sum(amount) FILTER (WHERE kind = 'repaid'), 0)::text, NULL,
+    (SELECT min(id), hash, min(at), CASE WHEN bool_or(kind = 'protected') THEN 'protected' ELSE 'repaid' END, COALESCE(sum(amount) FILTER (WHERE kind = 'repaid'), 0)::text, NULL,
         COALESCE(json_agg(json_build_object('code', asset_code, 'decimals', asset_decimals, 'amount', amount::text) ORDER BY id)
-          FILTER (WHERE kind = 'returned'), '[]'::json),
+          FILTER (WHERE kind = 'returned' AND amount > 0), '[]'::json),
         COALESCE(json_agg(json_build_object('code', asset_code, 'decimals', asset_decimals, 'amount', amount::text) ORDER BY id)
-          FILTER (WHERE kind = 'sold'), '[]'::json), NULL, NULL, NULL
+          FILTER (WHERE kind IN ('sold', 'protected')), '[]'::json), NULL, NULL, NULL
       FROM (SELECT hash, kind, asset_code, asset_decimals, min(id) AS id, min(at) AS at, sum(amount) AS amount
         FROM repayments WHERE owner = $1 GROUP BY hash, kind, asset_code, asset_decimals) AS parts
       GROUP BY hash HAVING $2::text IS NULL OR min(id) < $2

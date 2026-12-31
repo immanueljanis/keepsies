@@ -108,6 +108,7 @@ test("a database from before the sales learns the new kind, once", async () => {
   await old.query("UPDATE repayments SET kind = 'sold'");
   const { rows } = await old.query("SELECT conname FROM pg_constraint WHERE conrelid = 'repayments'::regclass AND contype = 'c'");
   assert.deepEqual(rows, [{ conname: "repayments_kinds" }]);
+  await old.query("UPDATE repayments SET kind = 'protected'");
   await old.close();
 });
 
@@ -134,6 +135,43 @@ test("a repayment by sale says what was sold, and the rest that comes back is it
     ["repaid", "50000000", [], ["900000000"]],
     ["paid", "50000000", [], []],
   ]);
+});
+
+test("a database that only knows sales learns about Auto-protect", async () => {
+  const old = new PGlite();
+  await applySchema(old as unknown as Db);
+  await old.query("ALTER TABLE repayments DROP CONSTRAINT repayments_kinds, ADD CONSTRAINT repayments_kinds CHECK (kind IN ('repaid', 'returned', 'sold'))");
+  await applySchema(old as unknown as Db);
+  await old.query("INSERT INTO repayments VALUES ('1', 'h', now(), 'G', 'protected', 'XLM', 7, 1)");
+  await old.close();
+});
+
+test("Auto-protect is one line with what was sold and what came back, also when it is read twice", async () => {
+  const run = [
+    paid(10, shop.address, newOrder()),
+    eventOf(20, "repay", [USDC, buyer.address], [5n * UNIT, 1n]),
+    eventOf(20, "withdraw_collateral", [CETES, buyer.address], [296n * UNIT, 1n], 1),
+    eventOf(20, "sold", [buyer.address, CETES], { amount: 90n * UNIT }, 2),
+    eventOf(20, "sold", [stranger.address, CETES], { amount: 1n }, 3),
+  ];
+  const lines = async () => (await historyOf(buyer)).items.map(({ kind, amount, returned, sold }) => [kind, amount, returned.map((asset) => asset.amount), sold.map((asset) => asset.amount)]);
+  const expected = [["protected", "50000000", ["2060000000"], ["900000000"]], ["paid", "50000000", [], []]];
+  await sync(db, chainOf(run.slice(0, 3)));
+  await sync(db, chainOf(run.slice(3)));
+  assert.deepEqual(await lines(), expected);
+  await sync(db, chainOf(run));
+  assert.deepEqual(await lines(), expected);
+});
+
+test("Auto-protect that sells all of an asset gives none of it back", async () => {
+  await sync(db, chainOf([
+    paid(10, shop.address, newOrder()),
+    eventOf(20, "repay", [USDC, buyer.address], [5n * UNIT, 1n]),
+    eventOf(20, "withdraw_collateral", [CETES, buyer.address], [90n * UNIT, 1n], 1),
+    eventOf(20, "sold", [buyer.address, CETES], { amount: 90n * UNIT }, 2),
+  ]));
+  const [item] = (await historyOf(buyer)).items;
+  assert.deepEqual([item.returned, item.sold.length], [[], 1]);
 });
 
 test("other users of the lending pool are not stored", async () => {

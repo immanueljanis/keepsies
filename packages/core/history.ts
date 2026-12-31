@@ -13,7 +13,8 @@ export interface HistoryItem {
   id: string;
   hash: string;
   at: string;
-  kind: "paid" | "received" | "cash_out" | "repaid";
+  /** `protected` is a repayment by Auto-protect. */
+  kind: "paid" | "received" | "cash_out" | "repaid" | "protected";
   amount: string;
   kept: (AssetAmount & { price: string }) | null;
   returned: AssetAmount[];

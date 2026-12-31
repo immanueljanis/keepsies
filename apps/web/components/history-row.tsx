@@ -1,4 +1,4 @@
-import { ArrowUpRight, Banknote, Coins, HandCoins, Lock, LockOpen, Store, Undo2 } from "lucide-react";
+import { ArrowUpRight, Banknote, Coins, HandCoins, Lock, LockOpen, ShieldCheck, Store, Undo2 } from "lucide-react";
 import type { AssetAmount, HistoryItem } from "@keepsies/core/history.ts";
 import { shortAddress, toNumber } from "@keepsies/core/money.ts";
 import { AssetMark } from "@/components/ui/asset-mark";
@@ -6,12 +6,13 @@ import { transactionLink } from "@/lib/explorer";
 import { time, units, usd } from "@/lib/format";
 import { cn, place } from "@/lib/utils";
 
-const ICONS = { paid: Store, received: HandCoins, cash_out: Banknote, repaid: Undo2 };
+const ICONS = { paid: Store, received: HandCoins, cash_out: Banknote, repaid: Undo2, protected: ShieldCheck };
 /** Black went out, blue came in or came back. */
 const MARK = {
   paid: "bg-accent text-accent-fg",
   cash_out: "bg-accent text-accent-fg",
   repaid: "bg-blue text-accent-fg",
+  protected: "bg-blue text-accent-fg",
   received: "bg-blue text-accent-fg",
 };
 const ROW = "flex min-w-0 flex-1 items-center gap-4 py-3 text-left";
@@ -21,6 +22,7 @@ const assetText = ({ code, decimals, amount }: AssetAmount) => `${units(toNumber
 export function titleOf({ kind, amount, party, shop, note }: HistoryItem): string {
   if (kind === "cash_out") return "Cash out";
   if (kind === "repaid") return amount === "0" ? "Unlocked" : "Repaid";
+  if (kind === "protected") return "Auto-protect";
   if (kind === "received") return note || "Payment";
   return shop || shortAddress(party!);
 }

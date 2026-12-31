@@ -2,7 +2,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { Bill } from "@keepsies/core/bill.ts";
 import { address, getReceipt, server, tokenOf, type Receipt } from "@keepsies/core/chain.ts";
-import { BLEND_POOL, KEEPSIES, TOKENS, TREASURY } from "@keepsies/core/config.ts";
+import { BLEND_POOL, GUARD, KEEPSIES, TOKENS, TREASURY } from "@keepsies/core/config.ts";
 import type { Db, Sql } from "./db.ts";
 
 const PAGE = 100;
@@ -40,6 +40,17 @@ const SAVE_REPAYMENT = `
 /** In a sale the collateral goes to the wallet that repaid, and not back to its owner. */
 const MARK_SOLD = "UPDATE repayments SET kind = 'sold' WHERE hash = $1 AND kind = 'returned' AND owner <> $2";
 
+/** For Auto-protect the pool gives everything to the guard. The guard sells a part, and only the rest goes back to the owner. */
+const SAVE_PROTECTED = `
+  WITH part AS (
+    INSERT INTO repayments (id, hash, at, owner, kind, asset_code, asset_decimals, amount)
+    SELECT $1, $2, $3::timestamptz, $4, 'protected', $5, $6::integer, $7::numeric
+    WHERE EXISTS (SELECT 1 FROM payments WHERE buyer = $4)
+    ON CONFLICT DO NOTHING RETURNING amount
+  )
+  UPDATE repayments SET amount = repayments.amount - part.amount FROM part
+  WHERE hash = $2 AND owner = $4 AND kind = 'returned' AND asset_code = $5`;
+
 const SAVE_PROGRESS = `
   INSERT INTO progress (contract, cursor) VALUES ($1, $2)
   ON CONFLICT (contract) DO UPDATE SET cursor = EXCLUDED.cursor WHERE progress.cursor < EXCLUDED.cursor`;
@@ -55,7 +66,7 @@ export const stellar: Chain = {
     const known = cursor !== null && ledgerOf(cursor) > oldestLedger;
     if (cursor !== null && !known) console.error("history: Stellar no longer has some events that were not read in time");
     const filters = [
-      { type: "contract" as const, contractIds: [KEEPSIES, BLEND_POOL] },
+      { type: "contract" as const, contractIds: [KEEPSIES, BLEND_POOL, GUARD] },
       { type: "contract" as const, contractIds: [TOKENS.USDC.contract], topics: [[...CHANGE_BACK, "*"]] },
     ];
     const query = { filters, limit: PAGE };
@@ -85,10 +96,17 @@ async function repaymentOf(chain: Chain, { id, hash, at, topics, value }: ChainE
   return [SAVE_REPAYMENT, [id, hash, at, owner, kind, code, decimals, amount.toString()]];
 }
 
+async function protectedOf(chain: Chain, { id, hash, at, topics, value }: ChainEvent): Promise<Write> {
+  const [[owner, contract], { amount }] = [topics as [string, string], value as { amount: bigint }];
+  const { code, decimals } = await chain.token(contract);
+  return [SAVE_PROTECTED, [id, hash, at, owner, code, decimals, amount.toString()]];
+}
+
 async function writeOf(chain: Chain, event: ChainEvent): Promise<Write | null> {
   if (event.name === "paid") return paymentOf(chain, event);
   if (event.name === "repay" && event.topics[0] === TOKENS.USDC.contract) return repaymentOf(chain, event, "repaid");
   if (event.name === "withdraw_collateral") return repaymentOf(chain, event, "returned");
+  if (event.name === "sold") return protectedOf(chain, event);
   if (event.name === "transfer" && event.topics[1] === TREASURY) return [MARK_SOLD, [event.hash, TREASURY]];
   return null;
 }

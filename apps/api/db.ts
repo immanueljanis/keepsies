@@ -56,9 +56,10 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS repayments_by_owner ON repayments (owner, id)",
   "CREATE INDEX IF NOT EXISTS repayments_by_hash ON repayments (hash)",
   `DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'repayments_kinds') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'repayments_kinds' AND pg_get_constraintdef(oid) LIKE '%protected%') THEN
       ALTER TABLE repayments DROP CONSTRAINT IF EXISTS repayments_kind_check;
-      ALTER TABLE repayments ADD CONSTRAINT repayments_kinds CHECK (kind IN ('repaid', 'returned', 'sold'));
+      ALTER TABLE repayments DROP CONSTRAINT IF EXISTS repayments_kinds;
+      ALTER TABLE repayments ADD CONSTRAINT repayments_kinds CHECK (kind IN ('repaid', 'returned', 'sold', 'protected'));
     END IF;
   END $$`,
   `CREATE TABLE IF NOT EXISTS progress (
