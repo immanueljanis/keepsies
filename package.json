@@ -12,7 +12,7 @@
     "start:api": "npm run start --workspace @keepsies/api",
     "contract": "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
     "test": "node --test \"packages/core/*.test.ts\" \"apps/api/*.test.ts\" \"apps/web/*.test.ts\"",
-    "test:testnet": "node packages/core/scripts/testnet.ts",
+    "test:testnet": "node packages/core/scripts/testnet.ts && node packages/core/scripts/guard.ts",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint --workspace @keepsies/web",
     "check": "npm run contract && npm test && npm run typecheck && npm run lint && npm run build"
