@@ -89,6 +89,7 @@ Keepsies also says when a sale would have been better. A loan costs interest, an
 | Sell a part of the locked XLM and repay 5 USDC with it, in one transaction | [20413445…](https://stellar.expert/explorer/testnet/tx/20413445fe38185c7155946a7b041b223d2f726e1a52b7ad9f49a448f47e562f) |
 | Auto-protect repays 5 USDC and gives 111 of 156 XLM back | [6268d892…](https://stellar.expert/explorer/testnet/tx/6268d8920576ba83dfcd198f83c322333664fd2ad591882ac53a4adeb31661a2) |
 | Auto-protect for a wallet that locked all eight assets | [81ddb24a…](https://stellar.expert/explorer/testnet/tx/81ddb24a7e877ac43316d5212810b0815d53c11e4dcf5d7ad17cbf32a4e9e96d) |
+| The live server uses a permission by itself, 5 seconds after a new price: it repays 7 USDC and gives 93 of 157 XLM back | [6682cbb1…](https://stellar.expert/explorer/testnet/tx/6682cbb1f15569d9bd497d36c553f0df551006d0ab73a5d3f15544ccbeb5bd9c) |
 | The owner turns Auto-protect off | [3252cfa8…](https://stellar.expert/explorer/testnet/tx/3252cfa89ae3750d93f8bd00f2f5db4fb2644247715eaab9b1de4eead5dbb6c8) |
 | Borrow for a cash-out and send it to the cash-out service | [3f11ccd2…](https://stellar.expert/explorer/testnet/tx/3f11ccd20681e7f37751b8cff45054103702b8d61c91aee5f81ebd6513cf0ff2) |
 
